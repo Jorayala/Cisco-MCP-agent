@@ -1,0 +1,71 @@
+services:
+  # Cisco Time Series Model Service
+  cts-service:
+    build:
+      context: ./cts-service
+      dockerfile: Dockerfile
+    container_name: cts-service
+    ports:
+      - "8004:8004"
+    restart: unless-stopped
+    networks:
+      - agent-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Main Backend Service
+  custom-agent-backend:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: custom-agent-backend
+    ports:
+      - "8002:8000"
+    environment:
+      # LLM API Key
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      
+      # LangSmith Configuration (Observability)
+      - LANGCHAIN_API_KEY=${LANGCHAIN_API_KEY}
+      - LANGCHAIN_TRACING_V2=${LANGCHAIN_TRACING_V2:-true}
+      - LANGCHAIN_PROJECT=${LANGCHAIN_PROJECT:-semana7-grupo40}
+      - LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
+      
+      # MCP Server Configuration
+      - MCP_SERVER_PATH=${MCP_SERVER_PATH:-/app/mcp_server/custom_server.py}
+      - MCP_TRANSPORT=stdio
+      
+      # Intersight Configuration
+      - INTERSIGHT_API_KEY=${INTERSIGHT_API_KEY}
+      - INTERSIGHT_SECRET_KEY=${INTERSIGHT_SECRET_KEY}
+      - INTERSIGHT_BASE_URL=${INTERSIGHT_BASE_URL:-https://intersight.com/api/v1}
+      
+      # ACI Configuration (using APIC_ prefix to match existing .env)
+      - APIC_USERNAME=${APIC_USERNAME}
+      - APIC_PASSWORD=${APIC_PASSWORD}
+      - APIC_BASE_URL=${APIC_BASE_URL:-https://apic.example.com}
+      
+      # RAG Server Configuration
+      - RAG_SERVER_URL=${RAG_SERVER_URL:-http://host.docker.internal:8001}
+      
+      # CTS Service Configuration
+      - CTS_SERVICE_URL=http://cts-service:8004
+      
+      # Demo Mode Configuration
+      - ALLOW_DEMO_MODE=${ALLOW_DEMO_MODE:-true}
+      
+    volumes:
+      - ./app:/app
+    restart: unless-stopped
+    networks:
+      - agent-network
+    depends_on:
+      - cts-service
+
+networks:
+  agent-network:
+    driver: bridge
+

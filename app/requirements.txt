@@ -1,0 +1,35 @@
+# Core LangChain & LangGraph
+langchain==0.3.27
+langgraph==0.2.60
+langchain-core>=0.3.72
+
+# MCP Integration
+# Note: 'mcp' package doesn't exist in PyPI, only 'fastmcp' is needed
+fastmcp>=0.3.0
+langchain-mcp-adapters>=0.1.3
+
+# LLM Providers
+langchain-openai==0.2.14
+
+# FastAPI & Web
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+httpx==0.28.1
+pydantic==2.10.4
+pydantic-settings==2.7.0
+
+# Utilities
+python-dotenv==1.0.1
+
+# Cryptography for Intersight auth
+cryptography==42.0.5
+
+# Database (for forecast persistence)
+SQLAlchemy==2.0.30
+
+# Numpy (for metrics collector mock data generation)
+numpy==1.26.4
+
+# Note: Removed heavy RAG dependencies (chromadb, sentence-transformers, torch)
+# since this agent only calls the RAG server via HTTP, not embedding locally
+

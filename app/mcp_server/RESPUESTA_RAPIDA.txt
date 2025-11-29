@@ -1,0 +1,186 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                                                                              ║
+║                   ⚡ RESPUESTA A TUS PREGUNTAS ⚡                            ║
+║                                                                              ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+📋 PREGUNTA 1: "Estoy fuera del venv"
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+❌ PROBLEMA:
+   ModuleNotFoundError: No module named 'mcp'
+   
+🔍 CAUSA:
+   • Intentas ejecutar custom_server.py directamente en macOS
+   • Tu Python por defecto es 3.9 (NO compatible con MCP)
+   • MCP requiere Python 3.10+
+
+✅ SOLUCIÓN RÁPIDA (No necesitas venv para uso desde el frontend):
+
+   El backend en Docker YA TIENE todo instalado.
+   Solo necesitas:
+
+   1. Reiniciar el backend:
+      docker restart custom-agent-backend
+
+   2. Ver que funciona:
+      docker logs -f custom-agent-backend
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📋 PREGUNTA 2: "¿El backend está apuntando a este nuevo MCP server?"
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ SÍ, YA ESTÁ CONFIGURADO:
+
+   Agregamos esta línea al .env:
+
+   MCP_SERVER_PATH=/path/to/custom_server.py
+
+   Ahora el backend usará custom_server.py en lugar del servidor externo.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📋 PREGUNTA 3: "¿Para poder usarlo desde el frontend?"
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ SÍ, FUNCIONARÁ ASÍ:
+
+┌────────────┐
+│  Frontend  │  →  "¿Cuántos tenants hay en mi ACI?"
+└─────┬──────┘
+      │ HTTP (puerto 8002)
+      ↓
+┌────────────────────┐
+│ Backend (Docker)   │  →  Lee MCP_SERVER_PATH del .env
+│ Puerto 8002        │  →  Lanza custom_server.py vía STDIO
+└─────┬──────────────┘
+      │ STDIO (subproceso)
+      ↓
+┌─────────────────────────┐
+│ custom_server.py        │  →  Ejecuta get_aci_tenants()
+│ (dentro de Docker)      │  →  Autentica con ACI
+└─────┬───────────────────┘
+      │
+      ↓
+┌─────────────────────────┐
+│ ACI (10.96.253.245)     │  →  Retorna lista de tenants
+└─────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎯 LO QUE NECESITAS HACER AHORA (3 PASOS)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PASO 1: Reiniciar el backend (para que lea el nuevo .env)
+────────────────────────────────────────────────────────────
+
+   docker restart custom-agent-backend
+
+
+PASO 2: Verificar logs (buscar confirmación)
+────────────────────────────────────────────────────────────
+
+   docker logs -f custom-agent-backend
+
+   Buscar estas líneas:
+   ✅ "Using MCP server: .../custom_server.py"
+   ✅ "MCP session initialized"
+   ✅ "Found 9 tools from MCP server"
+   ✅ "  - get_aci_tenants: ..."
+
+
+PASO 3: Probar desde el frontend
+────────────────────────────────────────────────────────────
+
+   Hacer una pregunta:
+   "¿Cuántos tenants hay en mi ACI?"
+
+   El backend debería:
+   1. Lanzar custom_server.py
+   2. Cargar la herramienta get_aci_tenants()
+   3. El LLM decide usarla
+   4. Autentica con ACI
+   5. Obtiene y retorna la lista de tenants
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+⚠️  ACLARACIÓN IMPORTANTE SOBRE HTTP vs STDIO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔹 MODO STDIO (Lo que usa el backend):
+   • El backend LANZA custom_server.py como subproceso
+   • Se comunican via stdin/stdout (pipes)
+   • NO usa red ni HTTP
+   • NO necesitas "python3 custom_server.py" manualmente
+   • El backend lo hace automáticamente
+
+🔹 MODO HTTP (Para pruebas independientes):
+   • Solo si quieres probar el MCP server SOLO
+   • Sin el backend
+   • Se inicia con: python3 custom_server.py --http
+   • Expone endpoints en puerto 8003
+   • NO es necesario para uso desde el frontend
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🧪 ¿QUIERES PROBAR LOCALMENTE? (OPCIONAL)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Si quieres ejecutar test_tools.py o custom_server.py LOCALMENTE (fuera de Docker):
+
+   cd Custom-Agent-Grupo40/app
+   ./install_mcp_local.sh
+
+   Esto:
+   1. Verifica Python 3.12
+   2. Crea un venv
+   3. Instala dependencias
+   4. Te permite hacer:
+      cd mcp_server
+      python test_tools.py
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ RESUMEN DE LO QUE HICIMOS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[✅] Identificamos que STDIO no permite HTTP directo
+[✅] Agregamos soporte HTTP a custom_server.py (puerto 8003)
+[✅] Configuramos MCP_SERVER_PATH en .env
+[✅] El backend ahora apunta a custom_server.py
+[✅] Credenciales ACI/Intersight ya están en .env
+[✅] Documentación completa creada
+[✅] Scripts de ayuda incluidos
+
+[ ] Falta: Reiniciar backend (docker restart custom-agent-backend)
+[ ] Falta: Probar desde frontend
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📚 DOCUMENTACIÓN CREADA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+   📄 SOLUCION_ERROR_MCP.md      ← Soluciona "No module named 'mcp'"
+   📄 INTEGRACION_BACKEND.md     ← Explica cómo se integra todo
+   📄 README_HTTP.md             ← Guía completa del servidor HTTP
+   📄 INICIO_RAPIDO.txt          ← Guía visual rápida
+   📄 CAMBIOS_HTTP.md            ← Resumen de todos los cambios
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎯 PRÓXIMO PASO: REINICIAR BACKEND
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+   docker restart custom-agent-backend
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                     🎉 ¡Listo para usar desde el frontend! 🎉               ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+
+
+

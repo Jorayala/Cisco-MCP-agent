@@ -1,0 +1,120 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                                                                              ║
+║                  🚀 INICIO RÁPIDO - MCP SERVER HTTP                          ║
+║                                                                              ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+📍 UBICACIÓN DEL SERVIDOR:
+   Custom-Agent-Grupo40/app/mcp_server/custom_server.py
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎯 OPCIÓN 1: INICIO AUTOMÁTICO (RECOMENDADO)
+
+   1. cd Custom-Agent-Grupo40/app/mcp_server
+   2. ./start_http.sh
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🎯 OPCIÓN 2: INICIO MANUAL
+
+   1. cd Custom-Agent-Grupo40/app/mcp_server
+   2. python3 custom_server.py --http
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🧪 PRUEBA ANTES DE INICIAR
+
+   cd Custom-Agent-Grupo40/app/mcp_server
+   python3 test_tools.py
+
+   Esto probará todas las herramientas sin iniciar el servidor HTTP.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📡 ENDPOINTS DISPONIBLES
+
+   Una vez iniciado en modo HTTP:
+
+   • Endpoint MCP:     http://localhost:8003/sse
+   • Health Check:     http://localhost:8003/health
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ VERIFICAR QUE FUNCIONA
+
+   curl http://localhost:8003/health
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+❓ CONSULTAS EJEMPLO
+
+   Una vez conectado un cliente MCP:
+
+   • "¿Cuántos tenants hay en mi ACI?"
+   • "¿Cuál es el estado de salud del fabric ACI?"
+   • "Muestra los servidores en Intersight"
+   • "¿Hay alarmas críticas en Intersight?"
+   • "Dame un resumen general del sistema"
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📚 DOCUMENTACIÓN COMPLETA
+
+   • README_HTTP.md     - Guía detallada
+   • CAMBIOS_HTTP.md    - Resumen de cambios
+   • test_tools.py      - Script de pruebas
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+⚙️  CONFIGURACIÓN (Ya está en .env)
+
+   ✅ MCP_TRANSPORT=http
+   ✅ MCP_HTTP_PORT=8003
+   ✅ APIC_BASE_URL=https://10.96.253.245
+   ✅ APIC_USERNAME=admin
+   ✅ APIC_PASSWORD=******** (configurado)
+   ✅ INTERSIGHT_API_KEY (configurado)
+   ✅ INTERSIGHT_SECRET_KEY (configurado)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔧 SOLUCIÓN DE PROBLEMAS
+
+   1. Error "Puerto en uso":
+      • Cambiar MCP_HTTP_PORT en .env a otro puerto (ej: 8004)
+
+   2. Error de autenticación ACI:
+      • Verificar APIC_BASE_URL, APIC_USERNAME, APIC_PASSWORD en .env
+
+   3. Error de autenticación Intersight:
+      • Verificar INTERSIGHT_API_KEY e INTERSIGHT_SECRET_KEY en .env
+      • Asegurar que la clave privada tenga formato completo
+
+   4. Ver logs detallados:
+      • El servidor muestra logs detallados en la consola
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🚦 ESTADO DE PUERTOS
+
+   8000 - Backend Principal ✅
+   8001 - RAG Server ✅
+   8002 - Custom Agent Backend ✅
+   8003 - MCP Server HTTP 🆕
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✨ ¡LISTO PARA USAR!
+
+   El servidor MCP está completamente configurado y listo para responder
+   consultas sobre Cisco ACI, Intersight, y documentación RAG.
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                        Creado el 14 de Noviembre 2025                        ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+
+
+
