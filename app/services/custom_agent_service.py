@@ -15,9 +15,21 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from langchain_mcp_adapters.tools import load_mcp_tools
 from flows.custom_agent import build_custom_agent, format_agent_response, get_agent_execution_steps
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage, AIMessage, ToolMessage
+from services.audit_persistence import save_audit_entry
+from flows.hitl_manager import hitl_manager
+from services.observability import (
+    agent_requests_total,
+    agent_request_duration,
+    tools_used_total,
+    hitl_pending_gauge,
+    splunk,
+)
+import asyncio
+import json
 import logging
 import os
+import time
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -78,15 +90,16 @@ class CustomAgentService:
         self.server_parameters = server_parameters
         logger.info("MCP server parameters configured")
     
-    async def _initialize_and_run_agent(self, question: str):
+    async def _initialize_and_run_agent(self, question: str, session_id: str = None):
         """
         Initialize agent and run with MCP tools.
-        
+
         This method keeps the MCP session open during the entire execution.
-        
+
         Args:
             question: The user's question
-            
+            session_id: Optional session ID for HITL bypass tracking
+
         Returns:
             Final state from agent execution
         """
@@ -126,8 +139,13 @@ class CustomAgentService:
                     agent_graph = build_custom_agent(model_with_tools, tools_by_name)
                     logger.info("Custom Agent initialized successfully")
                     
-                    # Create system prompt for error handling
-                    system_prompt = SystemMessage(content="""You are a Cisco infrastructure assistant with access to ACI and Intersight tools.
+                    # Create system prompt for the Cisco infrastructure assistant
+                    system_prompt = SystemMessage(content="""You are an expert Cisco infrastructure assistant with access to ACI and Intersight management tools.
+
+LANGUAGE RULES:
+- Default response language: English
+- EXCEPTION: If the user's question is in a different language, respond in that same language
+- Example: Spanish question → Spanish answer, French question → French answer
 
 CRITICAL TOOL SELECTION RULES:
 1. **ALWAYS use ask_rag tool for these questions:**
@@ -154,11 +172,14 @@ CRITICAL ERROR HANDLING RULES:
 4. If you see authentication errors, credential errors, or configuration errors → STOP immediately
 
 Your goal is to help users manage their Cisco infrastructure efficiently and safely.
-Always explain what you're doing and why.""")
+Always explain what you're doing and provide clear, actionable information.""")
                     
                     # Create initial state with system prompt + user's question
                     initial_state = {
-                        "messages": [system_prompt, HumanMessage(content=question)]
+                        "messages": [system_prompt, HumanMessage(content=question)],
+                        "session_id": session_id or "unknown",
+                        "hitl_pending": False,
+                        "approval_id": None,
                     }
                     
                     # Execute the agent graph WHILE THE SESSION IS STILL OPEN
@@ -174,48 +195,121 @@ Always explain what you're doing and why.""")
     async def ask(self, question: str, session_id: str = None) -> dict:
         """
         Process a question through the Custom Agent.
-        
+
         Args:
             question (str): The user's question
             session_id (str, optional): Session ID for conversation continuity
-        
+
         Returns:
             dict: Response with answer and metadata
         """
+        start_time = time.perf_counter()
+
         try:
             logger.info(f"Processing question: {question[:100]}...")
-            
+
             # Initialize agent and run (keeps session open during execution)
-            final_state = await self._initialize_and_run_agent(question)
-            
+            final_state = await self._initialize_and_run_agent(question, session_id=session_id)
+
             # Extract the answer
             answer = format_agent_response(final_state)
-            
+
             # Get execution steps for debugging
             steps = get_agent_execution_steps(final_state)
-            
+
             # Extract tools used
             tools_used = []
             for step in steps:
                 if step.get("action") == "tool_request":
                     tools_used.extend(step.get("tools", []))
-            
-            logger.info(f"Agent completed. Tools used: {tools_used}")
-            
+
+            # Audit log: pair each tool call with its result
+            messages = final_state.get("messages", [])
+            pending: dict = {}
+            for msg in messages:
+                if isinstance(msg, AIMessage) and getattr(msg, "tool_calls", None):
+                    for tc in msg.tool_calls:
+                        pending[tc["id"]] = {"name": tc["name"], "args": tc.get("args", {})}
+                elif isinstance(msg, ToolMessage):
+                    call_id = getattr(msg, "tool_call_id", None)
+                    call_info = pending.pop(call_id, None)
+                    if call_info:
+                        result_text = str(msg.content) if msg.content else ""
+                        success = not result_text.startswith("Error") and "❌" not in result_text
+                        save_audit_entry(
+                            tool_name=call_info["name"],
+                            tool_args=call_info["args"],
+                            result_preview=result_text[:500],
+                            user_question=question,
+                            session_id=session_id,
+                            success=success,
+                        )
+
+            # HITL: check if agent paused for approval
+            hitl_pending = final_state.get("hitl_pending", False)
+            approval_id = final_state.get("approval_id")
+            approval_tool = None
+            approval_args = None
+            if hitl_pending and approval_id:
+                req = hitl_manager.get_approval_request(approval_id)
+                if req:
+                    approval_tool = req.tool_name
+                    approval_args = json.dumps(req.tool_args) if isinstance(req.tool_args, dict) else req.tool_args
+
+            duration = time.perf_counter() - start_time
+            unique_tools = list(set(tools_used))
+            logger.info(f"Agent completed. Tools used: {unique_tools}, HITL pending: {hitl_pending}, duration: {duration:.2f}s")
+
+            # ── Prometheus ────────────────────────────────────────────────────
+            agent_requests_total.labels(status="success").inc()
+            agent_request_duration.observe(duration)
+            for tool in unique_tools:
+                tools_used_total.labels(tool=tool).inc()
+            if hitl_pending:
+                hitl_pending_gauge.inc()
+
+            # ── Splunk (fire-and-forget) ──────────────────────────────────────
+            splunk.send_event("agent_request", {
+                "session_id": session_id,
+                "question": question[:200],
+                "tools_used": unique_tools,
+                "duration_ms": round(duration * 1000),
+                "hitl_pending": hitl_pending,
+                "status": "success",
+            })
+
             return {
                 "answer": answer,
-                "tools_used": list(set(tools_used)),  # Remove duplicates
+                "tools_used": unique_tools,
                 "session_id": session_id,
-                "execution_steps": steps
+                "execution_steps": steps,
+                "hitl_pending": hitl_pending,
+                "approval_id": approval_id,
+                "approval_tool": approval_tool,
+                "approval_args": approval_args,
             }
-            
+
         except Exception as e:
+            duration = time.perf_counter() - start_time
             logger.error(f"Error processing question: {str(e)}")
+
+            # ── Prometheus ────────────────────────────────────────────────────
+            agent_requests_total.labels(status="error").inc()
+            agent_request_duration.observe(duration)
+
+            # ── Splunk ────────────────────────────────────────────────────────
+            splunk.send_event("agent_error", {
+                "session_id": session_id,
+                "question": question[:200],
+                "error": str(e),
+                "duration_ms": round(duration * 1000),
+            })
+
             return {
                 "answer": f"Error: {str(e)}",
                 "tools_used": [],
                 "session_id": session_id,
-                "execution_steps": []
+                "execution_steps": [],
             }
 
 

@@ -1,0 +1,20 @@
+# Requirements for Transformer Architecture Demonstrations
+
+# Core Scientific Computing
+numpy>=1.24.0
+pandas>=2.0.0
+
+# Deep Learning
+torch>=2.0.0
+
+# Visualization
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# NLP utilities
+nltk>=3.8.0
+
+# Progress bars
+tqdm>=4.65.0
+
+

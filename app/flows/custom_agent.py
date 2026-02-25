@@ -37,11 +37,13 @@ WORKFLOW:
 └──────┘
 """
 
-from typing import Annotated, Sequence, TypedDict, Literal
+from typing import Annotated, Sequence, TypedDict, Literal, Optional
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage, ToolMessage
 from langgraph.graph import StateGraph, END
 from langgraph.prebuilt import ToolNode
 from langgraph.graph.message import add_messages
+from flows.hitl_manager import hitl_manager, ApprovalStatus
+import json
 import logging
 
 
@@ -56,11 +58,12 @@ logger = logging.getLogger(__name__)
 class AgentState(TypedDict):
     """
     State of the ReAct agent.
-    
-    The state tracks the conversation history (messages) throughout the agent's
-    reasoning and action cycle.
+    Tracks messages + HITL metadata for human-approval pauses.
     """
     messages: Annotated[Sequence[BaseMessage], add_messages]
+    session_id: str
+    hitl_pending: bool
+    approval_id: Optional[str]
 
 
 # ===============================================================================
@@ -112,30 +115,83 @@ def create_llm_node(model):
     return llm_node
 
 
-def should_continue(state: AgentState) -> Literal["tools", "end"]:
+def should_continue(state: AgentState) -> Literal["tools", "hitl", "end"]:
     """
-    Routing function that decides whether to continue using tools or end.
-    
-    This is the key decision point in the ReAct cycle:
-    - If the last message has tool_calls → route to "tools" node
-    - Otherwise → route to "end" (agent is done)
-    
-    Args:
-        state (AgentState): Current state
-    
-    Returns:
-        str: Either "tools" or "end"
+    Routing function: tools → hitl (if critical & unapproved) → end.
     """
     messages = state["messages"]
     last_message = messages[-1]
-    
-    # Check if the LLM wants to use tools
+
     if hasattr(last_message, 'tool_calls') and last_message.tool_calls:
-        logger.info(f"Routing to tools (found {len(last_message.tool_calls)} tool calls)")
+        session_id = state.get("session_id", "unknown")
+        for tc in last_message.tool_calls:
+            if hitl_manager.is_critical_tool(tc["name"]):
+                # Bypass HITL if already approved for this session
+                already_approved = any(
+                    req.tool_name == tc["name"]
+                    and req.status == ApprovalStatus.APPROVED
+                    and req.session_id == session_id
+                    for req in hitl_manager._approvals.values()
+                )
+                if not already_approved:
+                    logger.warning(f"🚨 Critical tool '{tc['name']}' → HITL required")
+                    return "hitl"
+        logger.info(f"Routing to tools ({len(last_message.tool_calls)} calls)")
         return "tools"
-    else:
-        logger.info("Routing to end (no tool calls)")
-        return "end"
+
+    logger.info("Routing to end (no tool calls)")
+    return "end"
+
+
+def create_hitl_node():
+    """
+    HITL pause node: creates approval requests for critical tools and
+    injects ToolMessages that the LLM will use to explain the pause to the user.
+    """
+    def hitl_node(state: AgentState) -> dict:
+        last = state["messages"][-1]
+        session_id = state.get("session_id", "unknown")
+
+        user_question = ""
+        for msg in state["messages"]:
+            if isinstance(msg, HumanMessage):
+                user_question = str(msg.content)
+                break
+
+        tool_messages = []
+        first_approval_id: Optional[str] = None
+
+        for tc in last.tool_calls:
+            if hitl_manager.is_critical_tool(tc["name"]):
+                approval = hitl_manager.create_approval_request(
+                    tool_name=tc["name"],
+                    tool_args=tc.get("args", {}),
+                    session_id=session_id,
+                    user_question=user_question,
+                )
+                if first_approval_id is None:
+                    first_approval_id = approval.id
+
+                args_preview = json.dumps(tc.get("args", {}), indent=2)
+                tool_messages.append(ToolMessage(
+                    content=(
+                        f"⏳ CRITICAL ACTION PENDING APPROVAL\n"
+                        f"Tool: {tc['name']}\n"
+                        f"Arguments:\n{args_preview}\n"
+                        f"Approval ID: {approval.id}\n"
+                        f"Status: PENDING — A human must approve before this action executes."
+                    ),
+                    tool_call_id=tc["id"],
+                    name=tc["name"],
+                ))
+
+        return {
+            "messages": tool_messages,
+            "hitl_pending": True,
+            "approval_id": first_approval_id,
+        }
+
+    return hitl_node
 
 
 # ===============================================================================
@@ -175,30 +231,32 @@ def build_custom_agent(model, tools_by_name: dict):
     llm_node = create_llm_node(model)
     
     # Create the tools node (LangGraph's built-in)
-    # This node automatically executes tool calls from the LLM
     tools_node = ToolNode(list(tools_by_name.values()))
-    
-    # Add nodes to the graph
+
+    # Add nodes
     workflow.add_node("llm", llm_node)
     workflow.add_node("tools", tools_node)
-    
-    # Set entry point
+    workflow.add_node("hitl", create_hitl_node())
+
+    # Entry point
     workflow.set_entry_point("llm")
-    
-    # Add conditional edge from llm
-    # This edge routes based on whether tools are needed
+
+    # Conditional routing: tools / hitl / end
     workflow.add_conditional_edges(
         "llm",
         should_continue,
         {
-            "tools": "tools",  # If tools needed, go to tools node
-            "end": END         # If done, finish
+            "tools": "tools",
+            "hitl": "hitl",
+            "end": END,
         }
     )
-    
-    # Add edge from tools back to llm
-    # After executing tools, the agent reasons about the results
+
+    # After tools → reason again
     workflow.add_edge("tools", "llm")
+
+    # After hitl → let LLM explain the pause to the user, then end
+    workflow.add_edge("hitl", "llm")
     
     # Compile the graph
     compiled_graph = workflow.compile()

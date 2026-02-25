@@ -365,11 +365,21 @@ async def get_intersight_policies(policy_type: Optional[str] = None) -> str:
                 mock_policies["count"] = len(filtered)
             return json.dumps(mock_policies, indent=2)
         
-        # Build URL - Get all policy types
-        path = "/api/v1/policy/Policies"
-        url = f"{INTERSIGHT_BASE_URL}/policy/Policies"
+        # Build URL - Use Search API to find policies (policy/Policies endpoint doesn't exist)
+        # According to Intersight docs, use: /api/v1/search/SearchItems with filter for policy.AbstractPolicy
+        import urllib.parse
         
-        # Generate auth headers
+        # Build the search filter
+        filter_param = "(IndexMotypes eq 'policy.AbstractPolicy')"
+        if policy_type:
+            # Add additional filter for specific policy type
+            filter_param = f"(IndexMotypes eq 'policy.AbstractPolicy') and contains(ObjectType,'{policy_type}')"
+        
+        encoded_filter = urllib.parse.quote(filter_param)
+        path = f"/api/v1/search/SearchItems?$filter={encoded_filter}&$top=50"
+        url = f"https://intersight.com{path}"
+        
+        # Generate auth headers - path should include query params for signature
         headers = get_intersight_auth_header("GET", path)
         
         if not headers:
@@ -381,20 +391,20 @@ async def get_intersight_policies(policy_type: Optional[str] = None) -> str:
             response.raise_for_status()
             data = response.json()
             
-            # Parse response
+            # Parse response from Search API
             policies = []
             for item in data.get("Results", []):
                 policy_name = item.get("Name", "")
                 policy_class = item.get("ObjectType", "")
                 
-                # Filter by type if specified
+                # Filter by type if specified (additional local filter)
                 if policy_type and policy_type.lower() not in policy_class.lower():
                     continue
                 
                 policies.append({
                     "name": policy_name,
                     "type": policy_class,
-                    "description": item.get("Description", ""),
+                    "description": item.get("Description", "N/A"),
                     "moid": item.get("Moid", "")
                 })
             

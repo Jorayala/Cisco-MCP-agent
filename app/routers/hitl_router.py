@@ -13,6 +13,7 @@ from models.hitl_models import (
     ApprovalResponse,
     PendingApprovalsResponse
 )
+from services.observability import hitl_decisions_total, hitl_pending_gauge, splunk
 import logging
 
 logger = logging.getLogger(__name__)
@@ -122,7 +123,19 @@ async def approve_action(
                 )
         
         logger.info(f"✅ Approval {approval_id} approved by {decision.decision_by}")
-        
+
+        # Observability
+        hitl_decisions_total.labels(decision="approved").inc()
+        hitl_pending_gauge.dec()
+        req = hitl_manager.get_approval_request(approval_id)
+        splunk.send_event("hitl_decision", {
+            "approval_id": approval_id,
+            "decision": "approved",
+            "decision_by": decision.decision_by,
+            "tool_name": req.tool_name if req else None,
+            "session_id": req.session_id if req else None,
+        })
+
         return {
             "status": "approved",
             "approval_id": approval_id,
@@ -176,7 +189,19 @@ async def reject_action(
                 )
         
         logger.info(f"❌ Approval {approval_id} rejected by {decision.decision_by}")
-        
+
+        # Observability
+        hitl_decisions_total.labels(decision="rejected").inc()
+        hitl_pending_gauge.dec()
+        req = hitl_manager.get_approval_request(approval_id)
+        splunk.send_event("hitl_decision", {
+            "approval_id": approval_id,
+            "decision": "rejected",
+            "decision_by": decision.decision_by,
+            "tool_name": req.tool_name if req else None,
+            "session_id": req.session_id if req else None,
+        })
+
         return {
             "status": "rejected",
             "approval_id": approval_id,

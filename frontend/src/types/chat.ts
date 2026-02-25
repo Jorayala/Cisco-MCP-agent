@@ -4,6 +4,12 @@ export interface Message {
   content: string;
   timestamp: Date;
   tools_used?: string[];
+  // HITL fields
+  hitl_pending?: boolean;
+  approval_id?: string;
+  approval_tool?: string;
+  approval_args?: string;       // JSON string
+  hitl_resolved?: 'approved' | 'rejected';
 }
 
 export interface ChatState {
@@ -11,4 +17,10 @@ export interface ChatState {
   loading: boolean;
   threadId: string;
 }
+
+
+
+
+
+
 

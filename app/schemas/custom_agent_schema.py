@@ -32,21 +32,16 @@ class CustomAgentRequest(BaseModel):
 
 class CustomAgentResponse(BaseModel):
     """Response schema for custom agent queries."""
-    
-    answer: str = Field(
-        ...,
-        description="The agent's response"
-    )
-    
-    tools_used: list[str] = Field(
-        default_factory=list,
-        description="List of tools the agent used"
-    )
-    
-    session_id: Optional[str] = Field(
-        default=None,
-        description="Session ID if provided in request"
-    )
+
+    answer: str = Field(..., description="The agent's response")
+    tools_used: list[str] = Field(default_factory=list)
+    session_id: Optional[str] = Field(default=None)
+
+    # HITL fields — populated when a critical action requires human approval
+    hitl_pending: bool = Field(default=False)
+    approval_id: Optional[str] = Field(default=None)
+    approval_tool: Optional[str] = Field(default=None)
+    approval_args: Optional[str] = Field(default=None, description="JSON string of tool arguments")
 
 
 

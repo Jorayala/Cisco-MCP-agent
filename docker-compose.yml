@@ -11,7 +11,7 @@ services:
     networks:
       - agent-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8004/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -56,7 +56,14 @@ services:
       
       # Demo Mode Configuration
       - ALLOW_DEMO_MODE=${ALLOW_DEMO_MODE:-true}
-      
+
+      # Splunk HEC (optional — leave blank to disable)
+      - SPLUNK_HEC_URL=${SPLUNK_HEC_URL:-}
+      - SPLUNK_HEC_TOKEN=${SPLUNK_HEC_TOKEN:-}
+      - SPLUNK_INDEX=${SPLUNK_INDEX:-main}
+      - SPLUNK_SOURCE=${SPLUNK_SOURCE:-cisco-mcp-agent}
+      - SPLUNK_ENABLED=${SPLUNK_ENABLED:-true}
+
     volumes:
       - ./app:/app
     restart: unless-stopped
@@ -65,7 +72,53 @@ services:
     depends_on:
       - cts-service
 
+  # ── Prometheus ──────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+      - "--web.enable-lifecycle"
+    restart: unless-stopped
+    networks:
+      - agent-network
+    depends_on:
+      - custom-agent-backend
+
+  # ── Grafana ─────────────────────────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_SECURITY_ADMIN_PASSWORD=cisco123
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/cisco-mcp-agent.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    restart: unless-stopped
+    networks:
+      - agent-network
+    depends_on:
+      - prometheus
+
 networks:
   agent-network:
     driver: bridge
+
+volumes:
+  prometheus_data:
+  grafana_data:
 

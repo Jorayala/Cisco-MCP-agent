@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Agent App — Innovation League</title>
+  <style>
+    @page { size: A4 landscape; margin: 0; }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Arial', 'Helvetica Neue', sans-serif;
+      background: #dde1e7;
+    }
+
+    /* ── Slide base ─────────────────────────────────────────────── */
+    .slide {
+      width: 297mm;
+      height: 210mm;
+      position: relative;
+      overflow: hidden;
+      background: #ffffff;
+      page-break-after: always;
+      display: flex;
+      flex-direction: column;
+      margin: 0 auto 14px;
+      box-shadow: 0 4px 18px rgba(0,0,0,.18);
+    }
+
+    /* ── Header band ────────────────────────────────────────────── */
+    .slide-header {
+      background: linear-gradient(110deg, #1a2156 0%, #0064a0 48%, #00bceb 100%);
+      color: #fff;
+      padding: 20px 44px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 72px;
+      flex-shrink: 0;
+    }
+
+    .slide-header h2 { font-size: 19pt; font-weight: 700; }
+    .slide-header .sub { font-size: 10.5pt; opacity: .85; margin-top: 3px; }
+
+    .slide-body {
+      flex: 1;
+      padding: 22px 44px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .slide-body.split {
+      flex-direction: row;
+      gap: 30px;
+    }
+
+    .col { flex: 1; display: flex; flex-direction: column; }
+
+    /* ── Typography ─────────────────────────────────────────────── */
+    .section-title {
+      font-size: 10pt;
+      font-weight: 700;
+      color: #0064a0;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      margin-bottom: 10px;
+      border-left: 4px solid #00bceb;
+      padding-left: 8px;
+    }
+
+    ul.bullets { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+
+    ul.bullets li {
+      font-size: 10.5pt;
+      color: #1a1a1a;
+      line-height: 1.45;
+      padding-left: 18px;
+      position: relative;
+    }
+
+    ul.bullets li::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 7px;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #00bceb;
+    }
+
+    ul.bullets li strong { color: #0064a0; }
+
+    /* ── Stat row ───────────────────────────────────────────────── */
+    .stat-row { display: flex; gap: 14px; margin-top: 6px; }
+
+    .stat-box {
+      flex: 1;
+      background: linear-gradient(135deg, #0064a0 0%, #00bceb 100%);
+      border-radius: 10px;
+      padding: 16px 10px;
+      text-align: center;
+      color: #fff;
+    }
+
+    .stat-box .stat-num { font-size: 24pt; font-weight: 900; line-height: 1; }
+    .stat-box .stat-label { font-size: 8pt; opacity: .88; margin-top: 5px; line-height: 1.3; }
+
+    /* ── Cards ──────────────────────────────────────────────────── */
+    .card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .card-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+
+    .card {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px 16px;
+      background: #f8fafc;
+    }
+
+    .card .card-icon { font-size: 22pt; margin-bottom: 7px; }
+    .card .card-title { font-size: 10pt; font-weight: 700; color: #0064a0; margin-bottom: 5px; }
+    .card .card-body { font-size: 9pt; color: #444; line-height: 1.45; }
+
+    /* ── Highlight ──────────────────────────────────────────────── */
+    .highlight {
+      background: linear-gradient(110deg, #eff6ff 0%, #e0f7fa 100%);
+      border-left: 4px solid #00bceb;
+      border-radius: 0 8px 8px 0;
+      padding: 11px 16px;
+      font-size: 10pt;
+      color: #1a1a1a;
+    }
+
+    /* ── Simple flow ────────────────────────────────────────────── */
+    .flow-strip {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-top: 14px;
+    }
+
+    .flow-node {
+      flex: 1;
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 9pt;
+      font-weight: 600;
+      color: #1d4ed8;
+      line-height: 1.35;
+    }
+
+    .flow-arrow {
+      flex-shrink: 0;
+      padding: 0 6px;
+      font-size: 16pt;
+      color: #00bceb;
+    }
+
+    /* ── Footer ─────────────────────────────────────────────────── */
+    .slide-footer {
+      background: #1a2156;
+      color: rgba(255,255,255,.6);
+      font-size: 7pt;
+      padding: 5px 44px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    /* ── Title slide ────────────────────────────────────────────── */
+    .slide.title-slide {
+      background: linear-gradient(140deg, #0d1640 0%, #0064a0 55%, #00bceb 100%);
+      justify-content: center;
+      align-items: flex-start;
+      padding: 52px 64px;
+    }
+
+    .title-slide .big-title {
+      font-size: 34pt;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: -1px;
+      line-height: 1.1;
+      margin-bottom: 10px;
+    }
+
+    .title-slide .big-sub {
+      font-size: 14pt;
+      color: rgba(255,255,255,.88);
+      margin-bottom: 5px;
+    }
+
+    .title-slide .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+
+    .pill {
+      background: rgba(255,255,255,.15);
+      border: 1px solid rgba(255,255,255,.35);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 9pt;
+      color: #fff;
+    }
+
+    .title-slide .author {
+      font-size: 10pt;
+      color: rgba(255,255,255,.65);
+      margin-top: 30px;
+    }
+
+    /* ── Thank-you slide ────────────────────────────────────────── */
+    .slide.thankyou-slide {
+      background: linear-gradient(140deg, #0d1640 0%, #0064a0 55%, #00bceb 100%);
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    .thankyou-slide .ty-main {
+      font-size: 40pt;
+      font-weight: 900;
+      color: #fff;
+    }
+
+    .thankyou-slide .ty-sub {
+      font-size: 13pt;
+      color: rgba(255,255,255,.82);
+      margin-top: 12px;
+    }
+
+    .thankyou-slide .ty-detail {
+      margin-top: 26px;
+      font-size: 9pt;
+      color: rgba(255,255,255,.65);
+      line-height: 1.9;
+    }
+
+    @media print {
+      body { background: none; }
+      .slide { box-shadow: none; margin: 0; }
+      .print-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 1 — TITLE
+══════════════════════════════════════════════════════ -->
+<div class="slide title-slide">
+  <div class="big-title">MCP Agent App</div>
+  <div class="big-sub">AI-Powered Infrastructure Management</div>
+  <div class="big-sub" style="font-size:12pt; opacity:.8;">Conversational · Predictive · Observable · Governed</div>
+
+  <div class="pill-row">
+    <span class="pill">Natural Language Interface</span>
+    <span class="pill">Predictive Forecasting</span>
+    <span class="pill">13 Integrated Tools</span>
+    <span class="pill">Human Approval Gate</span>
+    <span class="pill">Real-Time Observability</span>
+  </div>
+
+  <div class="author">Jorge Ayala &nbsp;·&nbsp; Innovation League 2026</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 2 — THE PROBLEM
+══════════════════════════════════════════════════════ -->
+<div class="slide">
+  <div class="slide-header">
+    <div>
+      <h2>The Problem</h2>
+      <div class="sub">Managing infrastructure today is fragmented, reactive, and hard to govern</div>
+    </div>
+  </div>
+
+  <div class="slide-body split">
+    <div class="col">
+      <ul class="bullets" style="margin-top: 8px;">
+        <li><strong>Fragmented tooling:</strong> Engineers switch between multiple platforms to get a simple answer</li>
+        <li><strong>Steep learning curve:</strong> Complex APIs and object models create onboarding bottlenecks</li>
+        <li><strong>Reactive alerting:</strong> Teams learn about problems only after SLOs are violated</li>
+        <li><strong>No governance layer:</strong> Write operations execute immediately with no approval step</li>
+        <li><strong>Knowledge silos:</strong> Answers buried across hundreds of pages of documentation</li>
+      </ul>
+    </div>
+
+    <div class="col" style="justify-content: center;">
+      <div class="highlight" style="margin-bottom: 14px;">
+        <strong>The result:</strong> High MTTR, compliance risk, surprise capacity events, and slow onboarding for new engineers.
+      </div>
+      <div class="highlight">
+        <strong>The gap:</strong> No single intelligent interface connects natural language, predictive analytics, and governance across the full infrastructure stack.
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <span>MCP Agent App</span><span>Innovation League 2026 &nbsp;·&nbsp; 2 / 7</span>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 3 — THE SOLUTION
+══════════════════════════════════════════════════════ -->
+<div class="slide">
+  <div class="slide-header">
+    <div>
+      <h2>The Solution</h2>
+      <div class="sub">One conversational AI agent that covers the full infrastructure lifecycle</div>
+    </div>
+  </div>
+
+  <div class="slide-body">
+    <div class="stat-row" style="margin-bottom: 18px;">
+      <div class="stat-box"><div class="stat-num">13</div><div class="stat-label">Integrated tools</div></div>
+      <div class="stat-box"><div class="stat-num">2–10h</div><div class="stat-label">Ahead forecasting</div></div>
+      <div class="stat-box"><div class="stat-num">100%</div><div class="stat-label">Write ops governed</div></div>
+      <div class="stat-box"><div class="stat-num">3</div><div class="stat-label">Observability backends</div></div>
+    </div>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">💬</div>
+        <div class="card-title">Natural Language</div>
+        <div class="card-body">Query and configure infrastructure in plain English — no API knowledge required.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔮</div>
+        <div class="card-title">Proactive Forecasting</div>
+        <div class="card-body">Predict CPU, memory, and health score violations hours before they happen.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🚦</div>
+        <div class="card-title">Human Approval Gate</div>
+        <div class="card-body">Critical operations are held until a human explicitly approves — no runaway automation.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📚</div>
+        <div class="card-title">Smart Documentation</div>
+        <div class="card-body">Semantic search answers technical questions instantly from the knowledge base.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📈</div>
+        <div class="card-title">Real-Time Dashboards</div>
+        <div class="card-body">Pre-built Grafana dashboard shows request rates, latency, and tool usage live.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔍</div>
+        <div class="card-title">Anomaly Detection</div>
+        <div class="card-body">Automatic identification of unusual behaviour in infrastructure telemetry.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <span>MCP Agent App</span><span>Innovation League 2026 &nbsp;·&nbsp; 3 / 7</span>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 4 — HOW IT WORKS
+══════════════════════════════════════════════════════ -->
+<div class="slide">
+  <div class="slide-header">
+    <div>
+      <h2>How It Works</h2>
+      <div class="sub">A modern AI agent stack — from chat to action in seconds</div>
+    </div>
+  </div>
+
+  <div class="slide-body split">
+    <div class="col" style="justify-content: center;">
+      <div class="flow-strip">
+        <div class="flow-node">Chat UI<br/><span style="font-weight:400; font-size:8pt;">React</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">AI Agent<br/><span style="font-weight:400; font-size:8pt;">LangGraph</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">13 Tools<br/><span style="font-weight:400; font-size:8pt;">MCP</span></div>
+      </div>
+      <div style="display:flex; gap: 10px; margin-top: 12px;">
+        <div class="flow-node" style="flex:1;">Intersight API<br/><span style="font-weight:400;font-size:8pt;">Servers · Policies · Alarms</span></div>
+        <div class="flow-node" style="flex:1;">ACI API<br/><span style="font-weight:400;font-size:8pt;">Tenants · EPGs · Health</span></div>
+        <div class="flow-node" style="flex:1;">Forecast Service<br/><span style="font-weight:400;font-size:8pt;">Predict · Detect</span></div>
+      </div>
+      <div style="margin-top: 12px;">
+        <div class="flow-node" style="background:#f0fdf4; border-color:#6ee7b7; color:#166534;">
+          Observability Pipeline &nbsp;·&nbsp; Prometheus &nbsp;→&nbsp; Grafana &nbsp;+&nbsp; Splunk
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="section-title">The AI Reasoning Loop</div>
+      <ul class="bullets" style="margin-top: 6px;">
+        <li><strong>Reason + Act (ReAct):</strong> The agent thinks about which tool to call, inspects the result, and reasons again until the answer is complete</li>
+        <li><strong>Model Context Protocol (MCP):</strong> Open standard that connects the LLM to any tool or data source in a standardized way</li>
+        <li><strong>Human-in-the-Loop checkpoint:</strong> Before any write operation, the agent pauses and waits for explicit human approval</li>
+        <li><strong>Conversation memory:</strong> Full multi-turn dialogue — the agent remembers context across the session</li>
+      </ul>
+
+      <div class="highlight" style="margin-top: 14px;">
+        <strong>Deployable with one command:</strong> <code>docker-compose up</code> starts all services including Prometheus and Grafana.
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <span>MCP Agent App</span><span>Innovation League 2026 &nbsp;·&nbsp; 4 / 7</span>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 5 — CAPABILITIES OVERVIEW
+══════════════════════════════════════════════════════ -->
+<div class="slide">
+  <div class="slide-header">
+    <div>
+      <h2>Key Capabilities</h2>
+      <div class="sub">Everything an infrastructure team needs — in a single conversational interface</div>
+    </div>
+  </div>
+
+  <div class="slide-body split">
+    <div class="col">
+      <div class="section-title">What You Can Ask</div>
+      <ul class="bullets" style="margin-top: 6px; font-size: 10pt;">
+        <li>"How many servers are in critical alarm right now?"</li>
+        <li>"Predict CPU usage for the next 4 hours"</li>
+        <li>"Is there anything unusual in network behaviour?"</li>
+        <li>"What is the current health score of the fabric?"</li>
+        <li>"Create a new server profile" → triggers approval</li>
+        <li>"What is an EPG in ACI?" → answered from docs</li>
+      </ul>
+    </div>
+
+    <div class="col">
+      <div class="section-title">Capabilities at a Glance</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 6px;">
+        <div class="card" style="padding: 10px 12px;">
+          <div class="card-title">🖥️ Intersight Management</div>
+          <div class="card-body">Servers, policies, alarms, profiles — read and create</div>
+        </div>
+        <div class="card" style="padding: 10px 12px;">
+          <div class="card-title">🌐 ACI Management</div>
+          <div class="card-body">Tenants, EPGs, contracts, health score</div>
+        </div>
+        <div class="card" style="padding: 10px 12px;">
+          <div class="card-title">🔮 Forecasting</div>
+          <div class="card-body">CPU · Memory · Health — 2 to 10 hours ahead</div>
+        </div>
+        <div class="card" style="padding: 10px 12px;">
+          <div class="card-title">📚 RAG Knowledge</div>
+          <div class="card-body">Instant answers from 135 indexed documentation chunks</div>
+        </div>
+        <div class="card" style="padding: 10px 12px;">
+          <div class="card-title">📊 Observability</div>
+          <div class="card-body">Metrics → Prometheus → Grafana + Splunk events</div>
+        </div>
+        <div class="card" style="padding: 10px 12px;">
+          <div class="card-title">🚦 Governance</div>
+          <div class="card-body">HITL approval + audit trail for every write operation</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <span>MCP Agent App</span><span>Innovation League 2026 &nbsp;·&nbsp; 5 / 7</span>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 6 — REAL-WORLD IMPACT
+══════════════════════════════════════════════════════ -->
+<div class="slide">
+  <div class="slide-header">
+    <div>
+      <h2>Real-World Impact</h2>
+      <div class="sub">Tangible value for every role in the infrastructure team</div>
+    </div>
+  </div>
+
+  <div class="slide-body">
+    <div class="card-grid-2" style="margin-top: 6px;">
+      <div class="card">
+        <div class="card-icon">👷</div>
+        <div class="card-title">Engineers &amp; Operators</div>
+        <div class="card-body">
+          Get instant answers without learning complex APIs. Predictive alerts surface before SLOs are violated — shift from reactive to proactive operations. New hires become productive in hours, not weeks.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-icon">🔐</div>
+        <div class="card-title">Security &amp; Compliance</div>
+        <div class="card-body">
+          Every write operation requires named human approval. Full audit trail in SQLite and Splunk. Credentials are never stored in code. Ready for compliance reporting out of the box.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-icon">📊</div>
+        <div class="card-title">Operations Managers</div>
+        <div class="card-body">
+          Live Grafana dashboard shows request rates, latency, and tool usage. HITL approval queue visible in real time. Forecast history available for capacity planning and trend analysis.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-icon">🚀</div>
+        <div class="card-title">Platform &amp; DevOps Teams</div>
+        <div class="card-body">
+          Single <code>docker-compose up</code> deploys everything. Built on open standards (MCP) — swap the LLM with zero code changes. Extensible to Meraki, SD-WAN, ThousandEyes with minimal effort.
+        </div>
+      </div>
+    </div>
+
+    <div class="highlight" style="margin-top: 14px; font-size: 9.5pt;">
+      <strong>Scalable foundation:</strong> Built on open standards and modular services — designed to grow from Intersight + ACI today to the entire infrastructure portfolio tomorrow.
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <span>MCP Agent App</span><span>Innovation League 2026 &nbsp;·&nbsp; 6 / 7</span>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════
+     SLIDE 7 — THANK YOU
+══════════════════════════════════════════════════════ -->
+<div class="slide thankyou-slide">
+  <div class="ty-main">Thank You</div>
+  <div class="ty-sub">MCP Agent App — AI-Powered Infrastructure Management</div>
+
+  <div class="ty-detail">
+    <div>Jorge Ayala &nbsp;·&nbsp; Innovation League 2026</div>
+    <div style="margin-top: 8px; font-size: 8pt; opacity: .6;">
+      LangGraph · GPT-4o-mini · Model Context Protocol · FastAPI · React · Prometheus · Grafana · Splunk · Docker
+    </div>
+  </div>
+
+  <div style="position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,.25); padding:7px 44px; font-size:7pt; color:rgba(255,255,255,.55); display:flex; justify-content:space-between;">
+    <span>MCP Agent App</span><span>Innovation League 2026 &nbsp;·&nbsp; 7 / 7</span>
+  </div>
+</div>
+
+
+<!-- ── Print hint (hidden in PDF) ─────────────────────────────────── -->
+<div class="print-hint" style="max-width:580px; margin:20px auto; padding:16px; background:#fff; border-radius:8px; border:1.5px solid #e2e8f0; font-family:Arial,sans-serif; font-size:10pt; color:#374151;">
+  <strong>Export to PDF for Vidcast:</strong>
+  <ol style="margin-top:8px; padding-left:20px; line-height:2;">
+    <li>Open in Chrome or Edge</li>
+    <li><kbd>⌘P</kbd> / <kbd>Ctrl+P</kbd> → <strong>Save as PDF</strong></li>
+    <li>Layout: <strong>Landscape</strong> · Paper: <strong>A4</strong> · Margins: <strong>None</strong></li>
+    <li>Enable <strong>Background graphics</strong> — then Save</li>
+  </ol>
+</div>
+
+</body>
+</html>

@@ -157,3 +157,9 @@ def get_forecaster() -> CTSForecaster:
         _forecaster_instance = CTSForecaster()
     return _forecaster_instance
 
+
+
+
+
+
+

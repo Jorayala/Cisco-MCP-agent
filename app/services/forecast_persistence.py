@@ -5,10 +5,11 @@ Handles database operations for forecast storage and retrieval.
 """
 
 import logging
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func, and_
 from sqlalchemy.orm import sessionmaker, Session
 from models.forecast_models import Base, ForecastRun, ForecastData
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
+from datetime import datetime, timedelta
 import json
 
 logger = logging.getLogger(__name__)
@@ -107,4 +108,154 @@ async def save_forecast(
             db.rollback()
             db.close()
         raise
+
+
+async def get_forecast_runs(
+    db: Session,
+    resource_type: Optional[str] = None,
+    limit: int = 50
+) -> List[ForecastRun]:
+    """
+    Get forecast runs with optional filtering
+    
+    Args:
+        db: Database session
+        resource_type: Optional filter by resource type
+        limit: Maximum number of results
+    
+    Returns:
+        List of ForecastRun objects
+    """
+    try:
+        query = db.query(ForecastRun)
+        
+        if resource_type:
+            query = query.filter(ForecastRun.resource_type == resource_type)
+        
+        forecasts = query.order_by(ForecastRun.timestamp.desc()).limit(limit).all()
+        logger.info(f"Retrieved {len(forecasts)} forecast runs")
+        return forecasts
+        
+    except Exception as e:
+        logger.error(f"Error retrieving forecast runs: {str(e)}")
+        raise
+
+
+async def get_forecast_run_by_id(db: Session, forecast_id: int) -> Optional[ForecastRun]:
+    """
+    Get a specific forecast run by ID
+    
+    Args:
+        db: Database session
+        forecast_id: ID of the forecast run
+    
+    Returns:
+        ForecastRun object or None if not found
+    """
+    try:
+        forecast = db.query(ForecastRun).filter(ForecastRun.id == forecast_id).first()
+        
+        if forecast:
+            logger.info(f"Retrieved forecast run {forecast_id}")
+        else:
+            logger.warning(f"Forecast run {forecast_id} not found")
+        
+        return forecast
+        
+    except Exception as e:
+        logger.error(f"Error retrieving forecast run {forecast_id}: {str(e)}")
+        raise
+
+
+async def get_dashboard_stats(db: Session) -> Dict[str, Any]:
+    """
+    Get dashboard statistics
+    
+    Returns:
+        Dictionary with dashboard statistics
+    """
+    try:
+        # Total forecasts
+        total_forecasts = db.query(func.count(ForecastRun.id)).scalar()
+        
+        # Forecasts by resource type
+        forecasts_by_resource = {}
+        resource_counts = db.query(
+            ForecastRun.resource_type,
+            func.count(ForecastRun.id)
+        ).group_by(ForecastRun.resource_type).all()
+        
+        for resource_type, count in resource_counts:
+            forecasts_by_resource[resource_type] = count
+        
+        # SLO violations
+        total_violations = db.query(func.count(ForecastRun.id)).filter(
+            ForecastRun.will_violate == True
+        ).scalar()
+        
+        violations_by_resource = {}
+        violation_counts = db.query(
+            ForecastRun.resource_type,
+            func.count(ForecastRun.id)
+        ).filter(ForecastRun.will_violate == True).group_by(ForecastRun.resource_type).all()
+        
+        for resource_type, count in violation_counts:
+            violations_by_resource[resource_type] = count
+        
+        # Last forecast time
+        last_forecast = db.query(ForecastRun).order_by(ForecastRun.timestamp.desc()).first()
+        last_forecast_time = last_forecast.timestamp if last_forecast else None
+        
+        stats = {
+            "total_forecasts": total_forecasts or 0,
+            "forecasts_by_resource": forecasts_by_resource,
+            "total_slo_violations": total_violations or 0,
+            "violations_by_resource": violations_by_resource,
+            "last_forecast_time": last_forecast_time.isoformat() if last_forecast_time else None
+        }
+        
+        logger.info("Retrieved dashboard statistics")
+        return stats
+        
+    except Exception as e:
+        logger.error(f"Error retrieving dashboard stats: {str(e)}")
+        raise
+
+
+async def get_accuracy_metrics(
+    db: Session,
+    resource_type: Optional[str] = None
+) -> List:
+    """
+    Get accuracy metrics (placeholder - not implemented yet)
+    
+    Args:
+        db: Database session
+        resource_type: Optional filter by resource type
+    
+    Returns:
+        List of accuracy metrics (empty for now)
+    """
+    # This would query an AccuracyMetrics table if it existed
+    logger.info("Accuracy metrics not yet implemented")
+    return []
+
+
+async def get_recent_anomalies(
+    db: Session,
+    hours: int = 24
+) -> List:
+    """
+    Get recent anomaly detections (placeholder - not implemented yet)
+    
+    Args:
+        db: Database session
+        hours: Number of hours to look back
+    
+    Returns:
+        List of anomaly detections (empty for now)
+    """
+    # This would query an AnomalyDetectionRun table if it existed
+    logger.info(f"Anomaly detection history not yet implemented (last {hours} hours)")
+    return []
 

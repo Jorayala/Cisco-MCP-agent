@@ -17,7 +17,11 @@ FEATURES:
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from routers import custom_agent_router
+from starlette.responses import Response
+from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
+from routers import custom_agent_router, forecast_router
+from routers import audit_router, hitl_router
+from middleware.observability import ObservabilityMiddleware
 from services.custom_agent_service import CUSTOM_AGENT_SERVICE
 from mcp_server.config import get_server_parameters
 from services.forecast_persistence import init_db
@@ -38,6 +42,9 @@ app = FastAPI(
 )
 
 
+# Observability middleware (must be added before CORS so it wraps everything)
+app.add_middleware(ObservabilityMiddleware)
+
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
@@ -57,6 +64,9 @@ app.add_middleware(
 
 # Include routers
 app.include_router(custom_agent_router.router)
+app.include_router(forecast_router.router, prefix="/forecasts", tags=["Forecasts"])
+app.include_router(audit_router.router)
+app.include_router(hitl_router.router)
 
 
 # Configure MCP server
@@ -101,6 +111,12 @@ async def health():
         "status": "healthy",
         "service": "custom-agent-backend"
     }
+
+
+@app.get("/metrics", include_in_schema=False)
+async def metrics():
+    """Prometheus metrics endpoint — scraped every 15 s by Prometheus."""
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 if __name__ == "__main__":

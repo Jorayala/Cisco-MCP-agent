@@ -1,32 +1,32 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
   <head>
-    <!-- Configuración básica del documento -->
+    <!-- Basic document configuration -->
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     
-    <!-- Metadatos SEO básicos -->
+    <!-- Basic SEO metadata -->
     <title>Cisco MCP Agent</title>
     <meta name="description" content="AI-Powered Infrastructure Management" />
     <meta name="author" content="Cisco MCP Agent" />
     
-    <!-- Fuentes de Google Fonts -->
-    <!-- Preconexión para optimizar la carga de fuentes -->
+    <!-- Google Fonts -->
+    <!-- Preconnect to optimize font loading -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Fuentes: Inter (principal) y JetBrains Mono (código) -->
+    <!-- Fonts: Inter (main) and JetBrains Mono (code) -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
     
-    <!-- Colores del tema para navegadores móviles -->
+    <!-- Theme colors for mobile browsers -->
     <meta name="theme-color" content="#2baae2" />
     <meta name="msapplication-TileColor" content="#2baae2" />
     
-    <!-- Estilos CSS para pantalla de carga -->
+    <!-- CSS styles for loading screen -->
     <style>
       /**
-       * Pantalla de carga para evitar parpadeo durante la inicialización
-       * Se muestra mientras React se carga y se oculta automáticamente
+       * Loading screen to prevent flash during initialization
+       * Shown while React loads and hidden automatically
        */
       #loading-screen {
         position: fixed;
@@ -43,7 +43,7 @@
         font-family: 'Inter', sans-serif;
       }
       
-      /* Spinner de carga animado */
+      /* Animated loading spinner */
       #loading-screen .spinner {
         width: 40px;
         height: 40px;
@@ -53,7 +53,7 @@
         animation: spin 1s linear infinite;
       }
       
-      /* Texto de carga */
+      /* Loading text */
       #loading-screen .loading-text {
         margin-top: 16px;
         color: #6b7280;
@@ -61,32 +61,32 @@
         font-weight: 500;
       }
       
-      /* Animación de rotación del spinner */
+      /* Spinner rotation animation */
       @keyframes spin {
         0% { transform: rotate(0deg); }
         100% { transform: rotate(360deg); }
       }
       
-      /* Ocultar pantalla de carga cuando React esté listo */
+      /* Hide loading screen when React is ready */
       .loaded #loading-screen {
         display: none;
       }
     </style>
   </head>
   <body>
-    <!-- Pantalla de carga inicial -->
+    <!-- Initial loading screen -->
     <div id="loading-screen">
       <div class="spinner"></div>
-      <div class="loading-text">Cargando aplicación...</div>
+      <div class="loading-text">Loading application...</div>
     </div>
 
-    <!-- Contenedor principal de la aplicación React -->
+    <!-- Main React application container -->
     <div id="root"></div>
     
-    <!-- Script principal de Vite que carga la aplicación React -->
+    <!-- Main Vite script that loads the React application -->
     <script type="module" src="/src/main.tsx"></script>
     
-    <!-- Script para ocultar la pantalla de carga cuando React esté listo -->
+    <!-- Script to hide loading screen when React is ready -->
     <script>
       window.addEventListener('load', () => {
         setTimeout(() => {

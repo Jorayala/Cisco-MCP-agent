@@ -6,7 +6,7 @@ langchain-core>=0.3.72
 # MCP Integration
 # Note: 'mcp' package doesn't exist in PyPI, only 'fastmcp' is needed
 fastmcp>=0.3.0
-langchain-mcp-adapters>=0.1.3
+langchain-mcp-adapters>=0.1.3,<0.2.0
 
 # LLM Providers
 langchain-openai==0.2.14
@@ -29,6 +29,9 @@ SQLAlchemy==2.0.30
 
 # Numpy (for metrics collector mock data generation)
 numpy==1.26.4
+
+# Observability
+prometheus-client==0.21.0
 
 # Note: Removed heavy RAG dependencies (chromadb, sentence-transformers, torch)
 # since this agent only calls the RAG server via HTTP, not embedding locally

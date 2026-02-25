@@ -88,3 +88,15 @@ Thumbs.db
 !requirements*.txt
 
 .env.backup
+
+# Validation result snapshots
+validation_results_*.json
+
+# venv placeholder
+app/venv.placeholder
+
+
+
+
+
+

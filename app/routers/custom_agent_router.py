@@ -61,7 +61,11 @@ async def ask_custom_agent(request: CustomAgentRequest) -> CustomAgentResponse:
         return CustomAgentResponse(
             answer=result["answer"],
             tools_used=result.get("tools_used", []),
-            session_id=result.get("session_id")
+            session_id=result.get("session_id"),
+            hitl_pending=result.get("hitl_pending", False),
+            approval_id=result.get("approval_id"),
+            approval_tool=result.get("approval_tool"),
+            approval_args=result.get("approval_args"),
         )
         
     except Exception as e:

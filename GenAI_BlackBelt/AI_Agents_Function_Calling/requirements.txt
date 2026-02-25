@@ -1,0 +1,15 @@
+# Requirements for AI Agents & Function Calling Demonstrations
+
+# Core
+numpy>=1.24.0
+
+# Visualization
+matplotlib>=3.7.0
+
+# JSON handling
+pydantic>=2.0.0
+
+# For agent simulations
+tqdm>=4.65.0
+
+

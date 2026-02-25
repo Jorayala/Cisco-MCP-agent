@@ -64,6 +64,23 @@ class ForecastData(Base):
         return f"<ForecastData(id={self.id}, time_offset={self.time_offset_minutes}, mean={self.mean_value})>"
 
 
+class AuditLog(Base):
+    """Audit log of every tool call executed by the agent"""
+    __tablename__ = 'audit_log'
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(String, nullable=True, index=True)
+    user_question = Column(Text)
+    tool_name = Column(String, index=True)
+    tool_args = Column(Text)           # JSON string
+    result_preview = Column(Text)      # First 500 chars of tool output
+    success = Column(Boolean, default=True)
+    timestamp = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    def __repr__(self):
+        return f"<AuditLog(id={self.id}, tool='{self.tool_name}', session='{self.session_id}')>"
+
+
 # ===== Pydantic Response Models (for API) =====
 
 class ForecastDataResponse(BaseModel):
@@ -105,4 +122,10 @@ class DashboardStats(BaseModel):
     recent_violations: int
     avg_prediction_accuracy: Optional[float]
     last_forecast_time: Optional[datetime]
+
+
+
+
+
+
 

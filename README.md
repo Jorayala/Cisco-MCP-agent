@@ -12,7 +12,7 @@
 
 ## 📋 Descripción
 
-**Cisco MCP Agent App** es un agente conversacional inteligente basado en LangGraph que permite gestionar infraestructura Cisco (Intersight y ACI) mediante lenguaje natural, con capacidades avanzadas de predicción y detección de anomalías.
+**Cisco MCP Agent App** es un agente conversacional inteligente basado en LangGraph que permite gestionar infraestructura Cisco (Intersight y ACI) mediante lenguaje natural, con capacidades avanzadas de predicción, control humano, y observabilidad completa para producción.
 
 ### ✨ Características Principales
 
@@ -20,9 +20,12 @@
 - 🔮 **Predicción Proactiva**: Forecasting de CPU, memoria y health scores (2-10 horas)
 - 🔍 **Detección de Anomalías**: Identificación automática de comportamientos inusuales
 - 🛠️ **13 Herramientas MCP**: Integración completa con Cisco Intersight y ACI
+- 🚦 **Human-in-the-Loop (HITL)**: Aprobación humana obligatoria antes de operaciones de escritura
 - 📊 **Análisis de SLO**: Alertas predictivas de violaciones antes de que ocurran
 - 💾 **Persistencia**: Tracking histórico de predicciones en SQLite
 - 📚 **RAG Integration**: Consulta documentación técnica contextual
+- 📈 **Prometheus + Grafana**: Métricas en tiempo real y dashboard pre-construido
+- 🔴 **Splunk HEC**: Streaming de eventos JSON a Splunk Enterprise
 
 ---
 
@@ -37,7 +40,7 @@
                          │ HTTP POST /custom/ask
                          ▼
 ┌─────────────────────────────────────────────────────────────┐
-│  BACKEND (FastAPI) - Port 8002                              │
+│  BACKEND (FastAPI) - Port 8000                              │
 │  ┌────────────────────────────────────────────────────────┐ │
 │  │  LangGraph ReAct Agent (GPT-4o-mini)                   │ │
 │  │  • 13 MCP Tools                                        │ │
@@ -128,8 +131,8 @@ npm run dev
 5. **Acceder a la aplicación**
 
 - **Frontend**: http://localhost:3001
-- **Backend API**: http://localhost:8002
-- **API Docs**: http://localhost:8002/docs
+- **Backend API**: http://localhost:8000
+- **API Docs**: http://localhost:8000/docs
 - **CTS Service**: http://localhost:8004
 
 ---
@@ -297,4 +300,9 @@ Este proyecto está bajo la Licencia MIT - ver el archivo [LICENSE](LICENSE) par
 Si tienes preguntas o sugerencias, abre un Issue o contáctame directamente.
 
 **¡Contribuciones son bienvenidas!** 🎉
+
+
+
+
+
 
