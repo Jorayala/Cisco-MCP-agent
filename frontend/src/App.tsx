@@ -30,9 +30,9 @@ function App() {
         activeView={activeView}
         onViewChange={setActiveView}
       />
-      {activeView === 'chat' && <Chat />}
-      {activeView === 'dashboard' && <ForecastDashboard />}
-      {activeView === 'audit' && <AuditLogView />}
+      <div style={{ display: activeView === 'chat' ? 'block' : 'none' }}><Chat /></div>
+      <div style={{ display: activeView === 'dashboard' ? 'block' : 'none' }}><ForecastDashboard /></div>
+      <div style={{ display: activeView === 'audit' ? 'block' : 'none' }}><AuditLogView /></div>
     </div>
   );
 }

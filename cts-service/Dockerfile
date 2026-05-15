@@ -1,4 +1,5 @@
-FROM python:3.11-slim
+# Mirror of docker.io/library/python — avoids Docker Hub anonymous rate limits during build
+FROM public.ecr.aws/docker/library/python:3.11-slim
 
 WORKDIR /app
 

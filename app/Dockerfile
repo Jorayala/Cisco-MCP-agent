@@ -1,7 +1,7 @@
 # Custom Agent Backend Dockerfile
 # ==================================
-
-FROM python:3.12-slim
+# Use ECR Public mirror of docker.io/library/python to reduce Docker Hub pull rate-limit issues (429).
+FROM public.ecr.aws/docker/library/python:3.12-slim
 
 # Set working directory
 WORKDIR /app

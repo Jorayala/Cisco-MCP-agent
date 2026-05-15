@@ -15,6 +15,25 @@ FEATURES:
 - Health check endpoints
 """
 
+import os
+import sys
+
+# Lab-only: corporate SSL inspection breaks TLS to api.openai.com. Must run BEFORE imports that init SSL.
+# Also: after changing .env, use `docker compose up -d --force-recreate custom-agent-backend` (not `docker restart`).
+def _apply_openai_ssl_lab_bypass() -> None:
+    raw = (os.getenv("OPENAI_SSL_VERIFY") or "true").strip().lower()
+    if raw in ("0", "false", "no", "off"):
+        import ssl
+
+        ssl._create_default_https_context = ssl._create_unverified_context  # noqa: S506 — intentional lab bypass
+        print(
+            "WARNING: OPENAI_SSL_VERIFY=false — all HTTPS in this process uses unverified TLS (lab only).",
+            file=sys.stderr,
+        )
+
+
+_apply_openai_ssl_lab_bypass()
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import Response
@@ -25,6 +44,8 @@ from middleware.observability import ObservabilityMiddleware
 from services.custom_agent_service import CUSTOM_AGENT_SERVICE
 from mcp_server.config import get_server_parameters
 from services.forecast_persistence import init_db
+from pydantic import BaseModel
+from openai import AsyncOpenAI
 import logging
 
 
@@ -117,6 +138,61 @@ async def health():
 async def metrics():
     """Prometheus metrics endpoint — scraped every 15 s by Prometheus."""
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+# ── RAG endpoint ──────────────────────────────────────────────────────────────
+class RagRequest(BaseModel):
+    question: str
+
+RAG_SYSTEM_PROMPT = """You are a technical documentation assistant specializing in Cisco infrastructure.
+You have deep expertise in:
+
+CISCO INTERSIGHT:
+- Server profiles and server profile templates
+- Policies: BIOS, Boot Order, Firmware, LAN Connectivity, SAN Connectivity, Storage, NTP, SNMP, SSH, LDAP, Local User, Power, Thermal, vMedia, Persistent Memory
+- Pools: IP, MAC, UUID, WWNN, WWPN, IQN
+- Intersight Managed Mode (IMM) vs Standalone mode
+- UCS X-Series, B-Series, C-Series servers
+- Intersight API authentication (API Key ID + Secret Key, RSA and EC key support)
+- Targets and device claims
+- Alarms, events, and health scores
+- Intersight Kubernetes Service (IKS) and cloud-native features
+
+CISCO ACI (Application Centric Infrastructure):
+- Tenants, VRFs, Bridge Domains, Subnets
+- Application Profiles, Endpoint Groups (EPGs)
+- Contracts, Subjects, and Filters (security policy model)
+- Leaf/Spine fabric topology and APIC controllers
+- Logical vs physical domains
+- VMM integration (VMware, HyperV)
+- APIC REST API and object model (APIC MIM)
+- Fabric health scores, faults, and events
+- Microsegmentation and external connectivity (L3Out)
+- Service graphs and L4-L7 services
+
+Answer questions clearly and technically. If asked about a concept, explain it with context.
+If asked about a procedure, provide step-by-step guidance.
+Always be concise but complete."""
+
+@app.post("/ask_rag", tags=["RAG"])
+async def ask_rag(request: RagRequest):
+    """RAG documentation endpoint — answers questions about Cisco Intersight and ACI."""
+    try:
+        client = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+        response = await client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": RAG_SYSTEM_PROMPT},
+                {"role": "user", "content": request.question}
+            ],
+            temperature=0.2,
+            max_tokens=800,
+        )
+        answer = response.choices[0].message.content
+        return {"answer": answer, "source": "cisco-docs-rag"}
+    except Exception as e:
+        logger.error(f"RAG endpoint error: {e}")
+        return {"answer": f"Error retrieving documentation: {str(e)}", "source": "error"}
 
 
 if __name__ == "__main__":

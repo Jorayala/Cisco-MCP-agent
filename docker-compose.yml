@@ -27,6 +27,10 @@ services:
     environment:
       # LLM API Key
       - OPENAI_API_KEY=${OPENAI_API_KEY}
+      # TLS to api.openai.com (corporate SSL inspection: mount PEM and set OPENAI_SSL_CA_BUNDLE)
+      - OPENAI_SSL_VERIFY=${OPENAI_SSL_VERIFY:-true}
+      - OPENAI_SSL_CA_BUNDLE=${OPENAI_SSL_CA_BUNDLE:-}
+      - SSL_CERT_FILE=${SSL_CERT_FILE:-}
       
       # LangSmith Configuration (Observability)
       - LANGCHAIN_API_KEY=${LANGCHAIN_API_KEY}
@@ -71,6 +75,36 @@ services:
       - agent-network
     depends_on:
       - cts-service
+
+  # Standalone MCP ACI + Intersight image (mcp-aci-server:latest on host).
+  # Stdio MCP exits under detached Docker; this service uses SSE on port 8003.
+  mcp-aci-server:
+    image: mcp-aci-server:latest
+    container_name: mcp-aci-server-container
+    ports:
+      - "8003:8003"
+    environment:
+      - MCP_ACI_HOST=0.0.0.0
+      - MCP_ACI_PORT=8003
+    volumes:
+      - ./.env:/app/.env:ro
+      - ./scripts/run_mcp_aci_sse.py:/app/run_mcp_aci_sse.py:ro
+    command: ["python", "-u", "/app/run_mcp_aci_sse.py"]
+    restart: unless-stopped
+    networks:
+      - agent-network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import socket; s=socket.socket(); s.settimeout(2); s.connect(('127.0.0.1',8003)); s.close()",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   # ── Prometheus ──────────────────────────────────────────────────────────────
   prometheus:

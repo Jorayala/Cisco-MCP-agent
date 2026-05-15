@@ -2,7 +2,7 @@
 
 **AI-Powered Cisco Infrastructure Management with Predictive Capabilities and Full Observability**
 
-> Version: 2.0 | Date: February 2026 | Author: Jorge Ayala
+> Version: 2.2 | Date: April 2026 | Author: Jorge Ayala
 
 ---
 
@@ -54,8 +54,8 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│  BROWSER — React + TypeScript (Port 5173 / 3001)                    │
-│  Chat UI · Forecast Dashboard · HITL approval panel                 │
+│  BROWSER — React + TypeScript (Vite dev: default port 3001)         │
+│  Chat UI · Forecast Dashboard · HITL approval panel · Grafana :3000 │
 └──────────────────────────┬──────────────────────────────────────────┘
                            │  HTTP POST /custom/ask
                            ▼
@@ -81,9 +81,9 @@
 │  └──────┬──────────────┬───────────────────┬──────────────────┬──┘ │
 │         │              │                   │                  │     │
 │         ▼              ▼                   ▼                  ▼     │
-│   Intersight      ACI/APIC          CTS Service        RAG Service  │
-│   REST API        REST API          Port 8004          Port 8001     │
-│   (RSA/ECDSA)     (Basic Auth)      (Statistical)      (ChromaDB)   │
+│   Intersight      ACI/APIC          CTS Service        /ask_rag     │
+│   REST API        REST API          Port 8004          endpoint     │
+│   (RSA/ECDSA)     (Basic Auth)      (Statistical)      (GPT-4o-mini)│
 │                                                                      │
 │  ┌─────────────────────────────────────────────────────────────┐   │
 │  │  Observability output (fire-and-forget)                     │   │
@@ -163,12 +163,12 @@
 
 | Service | Container Port | Host Port | Description |
 |---|---|---|---|
-| `custom-agent-backend` | 8000 | 8002 | FastAPI + LangGraph agent |
+| `custom-agent-backend` | 8000 | 8002 | FastAPI + LangGraph agent + RAG endpoint |
 | `cts-service` | 8004 | 8004 | Statistical forecasting microservice |
+| `mcp-aci-server` | 8003 | 8003 | Optional MCP ACI/Intersight server (SSE transport; requires image `mcp-aci-server:latest`) |
 | `prometheus` | 9090 | 9090 | Metrics collection |
 | `grafana` | 3000 | 3000 | Dashboards |
-| Frontend (dev) | 5173 | 5173 | React dev server |
-| RAG Service (external) | 8001 | 8001 | ChromaDB + LLM (not in compose) |
+| Frontend (dev) | — | **3001** (default) | Vite dev server (`frontend/vite.config.ts`; `npm run dev`; not in Compose). Port **5173** if you change Vite config. Avoid binding the UI to **3000** while Grafana is running (Compose maps Grafana to host 3000). |
 | Splunk HEC (external) | 8088 | — | Splunk HTTP Event Collector |
 
 ---
@@ -530,46 +530,63 @@ GET /forecasts/anomalies/recent?hours=24
 
 ## 10. RAG System
 
-The RAG service is an external FastAPI process on port 8001 (`rag_server_grupo40.py`). The MCP tool `ask_rag` proxies to it.
+The RAG endpoint is embedded directly in the backend (`app/main.py`). There is no separate RAG service or vector database. The MCP tool `ask_rag` calls `POST /ask_rag` on the same backend container.
+
+### Design
+
+Instead of a heavy ChromaDB + embedding pipeline, the RAG system uses a curated expert system prompt that encodes deep knowledge about Cisco Intersight and ACI, paired with GPT-4o-mini for low-latency answers.
 
 ### Pipeline
 
 ```
-User question
+User question (via MCP tool ask_rag)
   │
   ▼
-HuggingFace all-MiniLM-L6-v2  →  Query embedding (384 dims)
+POST http://localhost:8000/ask_rag
   │
   ▼
-ChromaDB similarity search  →  Top-4 chunks from 135 indexed chunks
-  │  (5 Intersight markdown docs)
+GPT-4o-mini + Cisco expert system prompt
+  │
   ▼
-GPT-4o-mini  →  Contextual answer grounded in retrieved chunks
+{"answer": "...", "source": "cisco-docs-rag"}
 ```
 
-### Configuration
+### Endpoint
 
 ```python
-text_splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
-embeddings    = HuggingFaceEmbeddings("sentence-transformers/all-MiniLM-L6-v2")
-vectorstore   = Chroma.from_documents(splits, embeddings,
-                    collection_name="intersight_docs_grupo40")
-retriever     = vectorstore.as_retriever(search_kwargs={"k": 4})
+# app/main.py
+@app.post("/ask_rag", tags=["RAG"])
+async def ask_rag(request: RagRequest):
+    client = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    response = await client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": RAG_SYSTEM_PROMPT},
+            {"role": "user",   "content": request.question}
+        ],
+        temperature=0.2,
+        max_tokens=800,
+    )
+    return {"answer": response.choices[0].message.content, "source": "cisco-docs-rag"}
 ```
 
-### Indexed Documents
+### Expert Knowledge Coverage
 
-| Document | Content |
+The system prompt covers:
+
+| Domain | Topics |
 |---|---|
-| `intersight_authentication.md` | API key types, signing process |
-| `intersight_api_reference_overview.md` | REST API structure |
-| `intersight_overview.md` | Platform concepts |
-| `intersight_supported_metrics_overview.md` | Available telemetry metrics |
-| `intersight_query_syntax.md` | Druid query syntax |
+| Cisco Intersight | Server profiles, templates, BIOS/Boot/Firmware/LAN/SAN/Storage policies |
+| Intersight Pools | IP, MAC, UUID, WWNN, WWPN, IQN pools |
+| Intersight Auth | API Key ID + Secret Key, RSA and EC key signing |
+| Intersight Targets | IMM vs Standalone, UCS X/B/C-Series, alarms, health |
+| Cisco ACI | Tenants, VRFs, Bridge Domains, Subnets, Application Profiles, EPGs |
+| ACI Policy Model | Contracts, Subjects, Filters, Microsegmentation, L3Out |
+| ACI Fabric | Leaf/Spine topology, APIC REST API, VMM integration, health scores |
 
 ### Fallback
 
-If the RAG service is unreachable, `ask_rag` returns an error string. No agent crash occurs; the LLM synthesizes a response based on its training data and flags that documentation retrieval failed.
+If OpenAI is unreachable, `ask_rag` returns `{"answer": "Error retrieving documentation: ...", "source": "error"}`. No agent crash occurs; the LLM synthesizes a response based on its training knowledge.
 
 ---
 
@@ -850,7 +867,7 @@ Tables:
 curl http://localhost:8002/forecasts/?resource_type=cpu&limit=10
 
 # Direct SQLite
-docker exec -it custom-agent-backend sqlite3 /app/forecast.db \
+docker exec -it custom-agent-backend sqlite3 /app/forecasts.db \
   "SELECT id, resource_type, predicted_value, will_violate, timestamp
    FROM forecast_runs ORDER BY timestamp DESC LIMIT 10;"
 ```
@@ -870,13 +887,15 @@ docker exec -it custom-agent-backend sqlite3 /app/forecast.db \
 | [frontend/src/types/chat.ts](frontend/src/types/chat.ts) | TypeScript interfaces for messages |
 | [frontend/src/styles/index.css](frontend/src/styles/index.css) | TailwindCSS base |
 
+Vite development server port is set in [frontend/vite.config.ts](frontend/vite.config.ts) (currently **3001**). The compiled `appConfig` points `CUSTOM_BACKEND_URL` to `http://localhost:8002`.
+
 ### Chat Request Flow
 
 ```typescript
 const response = await fetch(`${APP_CONFIG.CUSTOM_BACKEND_URL}/custom/ask`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question: input, thread_id: threadId, session_id: sessionId })
+    body: JSON.stringify({ question: text, session_id: threadId })
 });
 const data = await response.json();
 // data.answer — markdown string
@@ -927,10 +946,19 @@ Data source: `GET /forecasts/{id}` (latest forecast for selected resource type)
 
 ### CORS
 
+Configured in [app/main.py](app/main.py) (excerpt — see file for the full list):
+
 ```python
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3001"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -940,52 +968,125 @@ app.add_middleware(
 
 ## 16. Docker Compose Deployment
 
-### Services
+### Services (Docker Compose)
+
+The stack is defined in `docker-compose.yml` at the repository root. **Five** containers are orchestrated on the `agent-network` bridge; the **frontend** runs separately on the host (Vite).
 
 ```yaml
 services:
-  cts-service:           # Port 8004 — statistical forecasting
-  custom-agent-backend:  # Port 8002 — FastAPI + LangGraph agent
-  prometheus:            # Port 9090 — metrics collection
-  grafana:               # Port 3000 — dashboards
+  cts-service:           # Port 8004 — statistical forecasting (backend depends_on)
+  custom-agent-backend:  # Host 8002 → container 8000 — FastAPI + LangGraph + MCP stdio
+  mcp-aci-server:        # Host 8003 — SSE MCP server (separate image; see prerequisites)
+  prometheus:            # Port 9090 — scrapes custom-agent-backend /metrics
+  grafana:               # Port 3000 — dashboards (depends_on prometheus)
 ```
 
-### Quick Start
+Startup order is enforced by Compose: `cts-service` starts first; `custom-agent-backend` waits for CTS; `prometheus` waits for the backend; `grafana` waits for Prometheus. `mcp-aci-server` has no `depends_on` and may start in parallel.
+
+### Prerequisites
+
+1. **Docker** and **Docker Compose** (v2 plugin: `docker compose`).
+2. **`.env`** in the repository root with at least the variables in [§18 Environment Variables](#18-environment-variables). The backend container receives these via Compose; do not commit real secrets.
+3. **Image `mcp-aci-server:latest`** must exist on the machine that runs Compose. If `docker compose up` fails with “pull access denied” or “image not found”, build or load that image from your team’s registry before starting, or remove/comment the `mcp-aci-server` service locally if you only need the main agent + CTS + observability stack.
+4. **Node.js** (for the UI): install frontend dependencies once with `npm install` under `frontend/`.
+5. **Base images for builds**: `app/Dockerfile` and `cts-service/Dockerfile` use **`public.ecr.aws/docker/library/python`** (ECR Public mirror of the official `python` image) to reduce Docker Hub anonymous rate-limit (HTTP 429) pulls on `python:*-slim`.
+
+### Environment variables and container recreation
+
+Changing **`.env`** after containers already exist does **not** apply when you run only `docker restart`. Compose injects environment at **create** time. After editing `.env`, recreate the backend (or the whole stack):
 
 ```bash
-# 1. Copy and edit credentials
-cp .env.example .env      # Fill OPENAI_API_KEY, INTERSIGHT_*, APIC_*
-
-# 2. Start all services
-docker-compose up -d
-
-# 3. Verify all containers are healthy
-docker-compose ps
-
-# 4. Start frontend (dev)
-cd frontend && npm install && npm run dev
-
-# 5. Access the stack
-# App: http://localhost:5173
-# API docs: http://localhost:8002/docs
-# Metrics: http://localhost:8002/metrics
-# Prometheus: http://localhost:9090
-# Grafana: http://localhost:3000
+docker compose up -d --force-recreate custom-agent-backend
+# or full stack:
+docker compose up -d --build --force-recreate
 ```
+
+### Full stack — clean start (recommended)
+
+Use this when you want a fresh run after pulling code or changing dependencies.
+
+```bash
+cd /path/to/Cisco_MCP_Agent_APP
+
+# 1. Ensure .env exists and is complete (see §18)
+#    OPENAI_API_KEY, INTERSIGHT_*, APIC_*, etc.
+
+# 2. Stop and remove previous containers (keeps named volumes unless you add -v)
+docker compose down
+
+# 3. Rebuild images and start everything in detached mode
+docker compose up -d --build
+
+# 4. Wait ~30s for healthchecks, then verify
+docker compose ps
+```
+
+All application containers should show `Up` (and `healthy` where a healthcheck is defined). If any service is `Restarting`, inspect logs (see below).
+
+### Quick Start (no rebuild)
+
+```bash
+docker compose up -d
+docker compose ps
+```
+
+### Frontend (required for the chat UI)
+
+The React app is **not** part of Compose. Start it after the backend is up:
+
+```bash
+cd frontend && npm install && npm run dev
+```
+
+Default Vite URL (per `frontend/vite.config.ts`): **`http://localhost:3001`**. The UI expects the API at `http://localhost:8002` (see `frontend/src/config/appConfig.ts`).
+
+### Operational verification checklist
+
+| Check | Command or URL |
+|---|---|
+| CTS forecast API | `curl -s http://localhost:8004/health` |
+| Backend API | `curl -s http://localhost:8002/health` |
+| Backend metrics | `curl -s http://localhost:8002/metrics` (Prometheus text) |
+| Prometheus targets | Open `http://localhost:9090/targets` — backend should be **UP** |
+| Grafana | `http://localhost:3000` (anonymous admin enabled in Compose) |
+| MCP SSE (if image present) | `docker logs mcp-aci-server-container --tail 20` |
 
 ### Rebuild after code changes
 
 ```bash
-docker-compose up -d --build
+docker compose up -d --build
 ```
+
+### Stop the stack
+
+```bash
+docker compose down
+```
+
+To also remove Prometheus and Grafana persistent volumes (wipes local dashboard data retention): `docker compose down -v` (use only if you intend to reset stored metrics).
 
 ### Logs
 
 ```bash
-docker logs custom-agent-backend -f   # Agent logs
-docker logs cts-service -f            # Forecast service logs
-docker logs prometheus -f             # Prometheus logs
+docker logs custom-agent-backend -f    # Agent / FastAPI
+docker logs cts-service -f             # Forecast microservice
+docker logs mcp-aci-server-container -f  # SSE MCP (if running)
+docker logs prometheus -f
+docker logs grafana -f
 ```
+
+### Troubleshooting
+
+| Symptom | What to try |
+|---|---|
+| Port already in use (8002, 8004, 8003, 9090, 3000) | Stop the conflicting process or change host ports in `docker-compose.yml`. |
+| `mcp-aci-server` fails to start | Ensure `mcp-aci-server:latest` exists; confirm `./.env` and `scripts/run_mcp_aci_sse.py` are present (mounted into the container). |
+| Backend unhealthy | Check `OPENAI_API_KEY` and CTS: `curl http://localhost:8004/health`. |
+| CTS not ready | `docker logs cts-service`; backend waits for CTS via `depends_on` only (not health), so give CTS a few seconds after `up`. |
+| RAG errors from backend | Optional `RAG_SERVER_URL` (default `http://host.docker.internal:8001`) must point to a reachable RAG service from inside the backend container. |
+| Grafana login | Compose sets `GF_SECURITY_ADMIN_PASSWORD` (see `docker-compose.yml`); anonymous access is also enabled for demos. |
+| **`CERTIFICATE_VERIFY_FAILED` / OpenAI `APIConnectionError` from backend** | Often corporate SSL inspection to `api.openai.com`. Options: mount a PEM bundle and set `OPENAI_SSL_CA_BUNDLE` or `SSL_CERT_FILE`; or lab-only set `OPENAI_SSL_VERIFY=false` (disables TLS verification for HTTPS in the process — see §18). **Recreate** the container after changing `.env`. |
+| **`.env` changes ignored** | Use `docker compose up -d --force-recreate` (not `docker restart`). |
 
 ---
 
@@ -999,15 +1100,21 @@ docker logs prometheus -f             # Prometheus logs
 | GET | `/custom/health` | Agent health check |
 
 **POST /custom/ask**
+
+Request body ([CustomAgentRequest](app/schemas/custom_agent_schema.py)):
+
 ```json
-// Request
 {
   "question": "¿Cuántas alarmas críticas hay en Intersight?",
-  "thread_id": "thread-abc123",
   "session_id": "session-xyz"
 }
+```
 
-// Response
+`session_id` is optional; used for HITL/session continuity.
+
+**Example response**
+
+```json
 {
   "answer": "Hay 3 alarmas críticas...",
   "tools_used": ["get_intersight_alarms"],
@@ -1026,6 +1133,13 @@ docker logs prometheus -f             # Prometheus logs
 | POST | `/hitl/approvals/{id}/reject` | Reject tool execution |
 | GET | `/hitl/stats` | Aggregate HITL statistics |
 
+### Audit
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/audit/` | Recent tool-call audit entries (`tool_name`, `session_id`, `hours`, `limit` query params) |
+| GET | `/audit/stats` | Aggregated stats by tool |
+
 ### Forecasts
 
 | Method | Path | Description |
@@ -1035,6 +1149,12 @@ docker logs prometheus -f             # Prometheus logs
 | GET | `/forecasts/dashboard/stats` | Aggregate statistics |
 | GET | `/forecasts/accuracy/` | Accuracy metrics |
 | GET | `/forecasts/anomalies/recent` | Recent anomalies (`?hours=24`) |
+
+### RAG
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/ask_rag` | Cisco Intersight/ACI documentation Q&A (GPT-4o-mini) |
 
 ### Observability
 
@@ -1054,18 +1174,19 @@ docker logs prometheus -f             # Prometheus logs
 | `OPENAI_API_KEY` | OpenAI API key for GPT-4o-mini |
 | `INTERSIGHT_API_KEY` | Intersight API key ID (3-part) |
 | `INTERSIGHT_SECRET_KEY` | RSA or EC private key PEM |
-| `INTERSIGHT_BASE_URL` | `https://intersight.com` |
+| `INTERSIGHT_BASE_URL` | Intersight API base URL; `docker-compose.yml` default: `https://intersight.com/api/v1` |
 | `APIC_BASE_URL` | APIC URL, e.g. `https://10.96.253.245` |
 | `APIC_USERNAME` | APIC username |
 | `APIC_PASSWORD` | APIC password |
 
 ### Optional — LangSmith
 
-| Variable | Default | Description |
+| Variable | Default (docker-compose) | Description |
 |---|---|---|
 | `LANGCHAIN_API_KEY` | — | LangSmith API key |
-| `LANGCHAIN_TRACING_V2` | `false` | Enable LangSmith tracing |
-| `LANGCHAIN_PROJECT` | `Cisco_MCP_Agent_App` | LangSmith project name |
+| `LANGCHAIN_TRACING_V2` | `true` | Enable LangSmith tracing (Compose default; set `false` in `.env` to disable) |
+| `LANGCHAIN_PROJECT` | `semana7-grupo40` | LangSmith project name |
+| `LANGCHAIN_ENDPOINT` | `https://api.smith.langchain.com` | LangSmith API endpoint (set in Compose) |
 
 ### Optional — Application
 
@@ -1074,8 +1195,17 @@ docker logs prometheus -f             # Prometheus logs
 | `ALLOW_DEMO_MODE` | `true` | Synthetic data fallback |
 | `MCP_SERVER_PATH` | `/app/mcp_server/custom_server.py` | MCP server script |
 | `CTS_SERVICE_URL` | `http://cts-service:8004` | Forecasting service URL |
-| `RAG_SERVER_URL` | `http://host.docker.internal:8001` | RAG service URL |
-| `LLM_PROVIDER` | `openai` | LLM provider |
+| `RAG_SERVER_URL` | `http://host.docker.internal:8001` | RAG backend URL as seen from the backend container (adjust if RAG runs elsewhere) |
+
+### Optional — TLS to OpenAI API (Docker / corporate networks)
+
+Calls to OpenAI use **HTTPS** (`httpx`). If TLS fails inside the container (e.g. `CERTIFICATE_VERIFY_FAILED` to `api.openai.com` due to SSL inspection), configure one of the following (passed through Compose to `custom-agent-backend`):
+
+| Variable | Description |
+|---|---|
+| `OPENAI_SSL_VERIFY` | `true` (default) — normal certificate verification. Set to `false`, `0`, `no`, or `off` **for lab only**: disables TLS verification for HTTPS in the backend process. Implemented via custom `httpx` clients in [custom_agent_service.py](app/services/custom_agent_service.py) and, when false, an early **global SSL context** in [main.py](app/main.py) (`ssl._create_unverified_context`). **Affects all HTTPS** from that process (including optional APIC/Intersight tool traffic). **Recreate** the container after changing this in `.env`. |
+| `OPENAI_SSL_CA_BUNDLE` | Path to a PEM file **inside the container** (mount a file from the host). Prefer this over disabling verification in production. |
+| `SSL_CERT_FILE` | Alternative env name for a CA bundle path (same semantics as above when set). |
 
 ### Optional — Splunk HEC
 
@@ -1097,7 +1227,7 @@ docker logs prometheus -f             # Prometheus logs
 
 ```bash
 cd Cisco_MCP_Agent_APP
-docker-compose up -d
+docker compose up -d
 
 pytest tests/test_validation_metrics.py -v
 ```
@@ -1119,7 +1249,7 @@ After deployment, verify the full stack:
 # 1. Agent responds
 curl -s -X POST http://localhost:8002/custom/ask \
   -H "Content-Type: application/json" \
-  -d '{"question":"system status","thread_id":"test"}' | jq .answer
+  -d '{"question":"system status","session_id":"test"}' | jq .answer
 
 # 2. Prometheus metrics populate
 curl -s http://localhost:8002/metrics | grep cisco_mcp
@@ -1155,7 +1285,7 @@ curl http://localhost:8002/forecasts/dashboard/stats
 ```
 Cisco_MCP_Agent_APP/
 ├── app/                               # Backend (FastAPI + LangGraph + MCP)
-│   ├── main.py                        # Entry point: routes, middleware, /metrics
+│   ├── main.py                        # Entry point: optional OPENAI SSL lab bypass, routes, /metrics
 │   ├── Dockerfile
 │   ├── requirements.txt
 │   ├── middleware/
@@ -1163,6 +1293,7 @@ Cisco_MCP_Agent_APP/
 │   ├── routers/
 │   │   ├── custom_agent_router.py     # /custom/ask, /custom/health
 │   │   ├── forecast_router.py         # /forecasts/*
+│   │   ├── audit_router.py            # audit log API
 │   │   └── hitl_router.py             # /hitl/approvals/*
 │   ├── services/
 │   │   ├── custom_agent_service.py    # Agent singleton + LangGraph graph
@@ -1202,7 +1333,9 @@ Cisco_MCP_Agent_APP/
 │       └── cisco-mcp-agent.json       # 7-panel Grafana dashboard
 ├── tests/
 │   └── test_validation_metrics.py     # Validation test suite
-├── docker-compose.yml                 # 4-service orchestration
+├── scripts/
+│   └── run_mcp_aci_sse.py             # SSE entrypoint for mcp-aci-server container
+├── docker-compose.yml                 # CTS, backend, MCP SSE, Prometheus, Grafana
 ├── .env                               # Credentials (not committed)
 ├── CLAUDE.md                          # Claude Code project instructions
 └── TECHNICAL_DOCUMENTATION.md        # This document
@@ -1210,4 +1343,4 @@ Cisco_MCP_Agent_APP/
 
 ---
 
-*Cisco MCP Agent — Technical Documentation v2.0 — February 2026*
+*Cisco MCP Agent — Technical Documentation v2.2 — April 2026*

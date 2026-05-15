@@ -10,6 +10,7 @@ This service:
 4. Executes the ReAct agent workflow
 """
 
+import httpx
 from langchain_openai import ChatOpenAI
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -26,6 +27,7 @@ from services.observability import (
     splunk,
 )
 import asyncio
+import builtins
 import json
 import logging
 import os
@@ -34,6 +36,54 @@ import time
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
+
+# Python 3.11+ (ExceptionGroup / TaskGroup); absent on 3.10
+_BASE_EXCEPTION_GROUP = getattr(builtins, "BaseExceptionGroup", None)
+
+
+def _openai_httpx_verify():
+    """
+    SSL trust for OpenAI API calls (httpx). In Docker behind corporate SSL inspection,
+    verification often fails unless you add your org CA PEM (or combined bundle).
+
+    Env:
+      OPENAI_SSL_VERIFY — set to false/0 only for lab (disables TLS verification).
+      OPENAI_SSL_CA_BUNDLE — path to PEM file (mounted into the container).
+      SSL_CERT_FILE — alternative to OPENAI_SSL_CA_BUNDLE (common convention).
+    """
+    raw = (os.getenv("OPENAI_SSL_VERIFY") or "true").strip().lower()
+    if raw in ("0", "false", "no", "off"):
+        logger.warning(
+            "OPENAI_SSL_VERIFY is disabled — httpx verify=False for OpenAI (lab use only)"
+        )
+        return False
+    ca = os.getenv("OPENAI_SSL_CA_BUNDLE") or os.getenv("SSL_CERT_FILE")
+    if ca and os.path.isfile(ca):
+        logger.info("OpenAI HTTPS client using CA bundle: %s", ca)
+        return ca
+    if ca:
+        logger.warning("CA bundle path does not exist (ignored): %s", ca)
+    return True
+
+
+def _build_openai_httpx_clients() -> tuple[httpx.Client, httpx.AsyncClient]:
+    verify = _openai_httpx_verify()
+    timeout = httpx.Timeout(120.0, connect=60.0)
+    return (
+        httpx.Client(verify=verify, timeout=timeout),
+        httpx.AsyncClient(verify=verify, timeout=timeout),
+    )
+
+
+def _flatten_exception(exc: BaseException) -> str:
+    """
+    Unwrap ExceptionGroup / asyncio.TaskGroup failures (Python 3.11+).
+    The user-visible message otherwise is only 'unhandled errors in a TaskGroup'.
+    """
+    if _BASE_EXCEPTION_GROUP is not None and isinstance(exc, _BASE_EXCEPTION_GROUP):
+        parts = [_flatten_exception(e) for e in exc.exceptions]
+        return " | ".join(parts) if parts else str(exc)
+    return f"{type(exc).__name__}: {exc}"
 
 
 class CustomAgentService:
@@ -69,12 +119,24 @@ class CustomAgentService:
                 logger.info(f"✅ LangSmith tracing ENABLED - Project: {langchain_project}")
             else:
                 logger.warning("⚠️  LangSmith tracing NOT configured (missing LANGCHAIN_API_KEY or LANGCHAIN_TRACING_V2=false)")
-            
-            self.llm = ChatOpenAI(
-                model="gpt-4o-mini",
-                temperature=0.2,
-                api_key=api_key
-            )
+
+            http_client, http_async_client = _build_openai_httpx_clients()
+            # Pass custom httpx clients so TLS trust can use corporate CA inside Docker
+            try:
+                self.llm = ChatOpenAI(
+                    model="gpt-4o-mini",
+                    temperature=0.2,
+                    api_key=api_key,
+                    http_client=http_client,
+                    http_async_client=http_async_client,
+                )
+            except TypeError:
+                self.llm = ChatOpenAI(
+                    model="gpt-4o-mini",
+                    temperature=0.2,
+                    api_key=api_key,
+                    http_client=http_client,
+                )
             logger.info("LLM initialized successfully (OpenAI GPT-4o-mini)")
         except Exception as e:
             logger.error(f"Error initializing LLM: {str(e)}")
@@ -188,9 +250,12 @@ Always explain what you're doing and provide clear, actionable information.""")
                     
                     return final_state
                 
-        except Exception as e:
-            logger.error(f"Error initializing agent: {str(e)}")
-            raise
+        except BaseException as e:
+            if isinstance(e, (KeyboardInterrupt, SystemExit, asyncio.CancelledError)):
+                raise
+            err_text = _flatten_exception(e)
+            logger.error("Error initializing agent: %s", err_text, exc_info=True)
+            raise RuntimeError(err_text) from e
     
     async def ask(self, question: str, session_id: str = None) -> dict:
         """
@@ -289,9 +354,12 @@ Always explain what you're doing and provide clear, actionable information.""")
                 "approval_args": approval_args,
             }
 
-        except Exception as e:
+        except BaseException as e:
+            if isinstance(e, (KeyboardInterrupt, SystemExit, asyncio.CancelledError)):
+                raise
             duration = time.perf_counter() - start_time
-            logger.error(f"Error processing question: {str(e)}")
+            err_text = _flatten_exception(e)
+            logger.error("Error processing question: %s", err_text, exc_info=True)
 
             # ── Prometheus ────────────────────────────────────────────────────
             agent_requests_total.labels(status="error").inc()
@@ -301,12 +369,14 @@ Always explain what you're doing and provide clear, actionable information.""")
             splunk.send_event("agent_error", {
                 "session_id": session_id,
                 "question": question[:200],
-                "error": str(e),
+                "tools_used": [],  # Splunk dashboards: same schema as agent_request (array field)
+                "error": err_text,
                 "duration_ms": round(duration * 1000),
+                "status": "error",
             })
 
             return {
-                "answer": f"Error: {str(e)}",
+                "answer": f"Error: {err_text}",
                 "tools_used": [],
                 "session_id": session_id,
                 "execution_steps": [],

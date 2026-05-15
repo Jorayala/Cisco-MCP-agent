@@ -100,3 +100,6 @@ app/venv.placeholder
 
 
 
+
+# Claude Code local state
+.claude/

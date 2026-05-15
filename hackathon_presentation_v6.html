@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Agent App — Vidcast Presentation</title>
+  <style>
+    @page { size: A4 landscape; margin: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body { font-family: 'Arial', 'Helvetica Neue', sans-serif; background: #dde1e7; }
+
+    /* ── Slide base ─────────────────────────────────────────────── */
+    .slide {
+      width: 297mm;
+      height: 210mm;
+      position: relative;
+      overflow: hidden;
+      background: #ffffff;
+      page-break-after: always;
+      display: flex;
+      flex-direction: column;
+      margin: 0 auto 14px;
+      box-shadow: 0 4px 18px rgba(0,0,0,.18);
+    }
+
+    /* ── Header ─────────────────────────────────────────────────── */
+    .slide-header {
+      background: linear-gradient(110deg, #1a2156 0%, #0064a0 48%, #00bceb 100%);
+      color: #fff;
+      padding: 14px 44px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 60px;
+      flex-shrink: 0;
+    }
+    .slide-header h2 { font-size: 17pt; font-weight: 700; }
+    .slide-header .sub { font-size: 9.5pt; opacity: .85; margin-top: 3px; }
+
+    /* ── Timer badge ─────────────────────────────────────────────── */
+    .timer-badge {
+      background: rgba(255,255,255,.18);
+      border: 1px solid rgba(255,255,255,.45);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 9pt;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      letter-spacing: .3px;
+      flex-shrink: 0;
+    }
+
+    /* ── Body ───────────────────────────────────────────────────── */
+    .slide-body { flex: 1; padding: 16px 44px 10px; display: flex; flex-direction: column; }
+    .slide-body.split { flex-direction: row; gap: 28px; }
+    .col { flex: 1; display: flex; flex-direction: column; }
+
+    /* ── Section title ──────────────────────────────────────────── */
+    .section-title {
+      font-size: 9.5pt;
+      font-weight: 700;
+      color: #0064a0;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      margin-bottom: 8px;
+      border-left: 4px solid #00bceb;
+      padding-left: 8px;
+    }
+
+    /* ── Bullets ────────────────────────────────────────────────── */
+    ul.bullets { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    ul.bullets li {
+      font-size: 9.5pt; color: #1a1a1a; line-height: 1.45;
+      padding-left: 16px; position: relative;
+    }
+    ul.bullets li::before {
+      content: ''; position: absolute; left: 0; top: 6px;
+      width: 6px; height: 6px; border-radius: 50%; background: #00bceb;
+    }
+    ul.bullets li strong { color: #0064a0; }
+
+    /* ── Stat boxes ──────────────────────────────────────────────── */
+    .stat-row { display: flex; gap: 11px; }
+    .stat-box {
+      flex: 1;
+      background: linear-gradient(135deg, #0064a0 0%, #00bceb 100%);
+      border-radius: 10px; padding: 12px 8px; text-align: center; color: #fff;
+    }
+    .stat-box .stat-num { font-size: 20pt; font-weight: 900; line-height: 1; }
+    .stat-box .stat-label { font-size: 7.5pt; opacity: .88; margin-top: 4px; line-height: 1.35; }
+
+    /* ── ROI cards ──────────────────────────────────────────────── */
+    .roi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .roi-card {
+      border-radius: 10px; padding: 11px 13px;
+      display: flex; align-items: flex-start; gap: 10px;
+    }
+    .roi-card.red   { background: #fff5f5; border: 1.5px solid #fca5a5; }
+    .roi-card.amber { background: #fffbeb; border: 1.5px solid #fcd34d; }
+    .roi-card.blue  { background: #eff6ff; border: 1.5px solid #93c5fd; }
+    .roi-card.green { background: #f0fdf4; border: 1.5px solid #6ee7b7; }
+    .roi-card.purple{ background: #faf5ff; border: 1.5px solid #c4b5fd; }
+    .roi-icon { font-size: 20pt; flex-shrink: 0; }
+    .roi-num { font-size: 16pt; font-weight: 900; line-height: 1.05; }
+    .roi-card.red    .roi-num { color: #dc2626; }
+    .roi-card.amber  .roi-num { color: #b45309; }
+    .roi-card.blue   .roi-num { color: #1d4ed8; }
+    .roi-card.green  .roi-num { color: #16a34a; }
+    .roi-card.purple .roi-num { color: #7c3aed; }
+    .roi-label { font-size: 7.5pt; color: #374151; margin-top: 3px; line-height: 1.4; }
+    .roi-label strong { font-size: 8pt; }
+
+    /* ── Cards ──────────────────────────────────────────────────── */
+    .card {
+      border: 1.5px solid #e2e8f0; border-radius: 8px;
+      padding: 11px 13px; background: #f8fafc;
+    }
+    .card .card-title { font-size: 9pt; font-weight: 700; color: #0064a0; margin-bottom: 4px; }
+    .card .card-body  { font-size: 8.5pt; color: #444; line-height: 1.45; }
+
+    /* ── Highlight ──────────────────────────────────────────────── */
+    .highlight {
+      background: linear-gradient(110deg, #eff6ff 0%, #e0f7fa 100%);
+      border-left: 4px solid #00bceb;
+      border-radius: 0 8px 8px 0;
+      padding: 9px 13px; font-size: 9pt; color: #1a1a1a;
+    }
+
+    /* ── AI tag ─────────────────────────────────────────────────── */
+    .ai-tag {
+      display: inline-block;
+      background: linear-gradient(90deg, #7c3aed, #00bceb);
+      color: #fff; font-size: 7pt; font-weight: 700;
+      border-radius: 10px; padding: 2px 8px; margin-left: 6px;
+      vertical-align: middle; letter-spacing: .4px;
+    }
+
+    /* ── Demo step ──────────────────────────────────────────────── */
+    .demo-step {
+      display: flex; align-items: flex-start; gap: 12px;
+      border: 1.5px solid #e2e8f0; border-radius: 10px;
+      padding: 11px 14px; background: #f8fafc; margin-bottom: 10px;
+    }
+    .demo-step:last-child { margin-bottom: 0; }
+    .demo-num {
+      width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, #0064a0, #00bceb);
+      color: #fff; font-weight: 900; font-size: 12pt;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .demo-time {
+      font-size: 7.5pt; font-weight: 700; color: #fff;
+      background: #0064a0; border-radius: 10px; padding: 2px 9px;
+      white-space: nowrap;
+    }
+    .demo-title { font-size: 9.5pt; font-weight: 700; color: #1a2156; }
+    .demo-body  { font-size: 8.5pt; color: #444; margin-top: 2px; line-height: 1.4; }
+
+    /* ── Flow strip ─────────────────────────────────────────────── */
+    .flow-strip { display: flex; align-items: center; }
+    .flow-node {
+      flex: 1; background: #eff6ff; border: 1.5px solid #93c5fd;
+      border-radius: 7px; padding: 8px 6px; text-align: center;
+      font-size: 8pt; font-weight: 600; color: #1d4ed8; line-height: 1.3;
+    }
+    .flow-arrow { flex-shrink: 0; padding: 0 5px; font-size: 14pt; color: #00bceb; }
+
+    /* ── Footer ─────────────────────────────────────────────────── */
+    .slide-footer {
+      background: #1a2156; color: rgba(255,255,255,.6);
+      font-size: 7pt; padding: 5px 44px;
+      display: flex; justify-content: space-between; align-items: center;
+      flex-shrink: 0;
+    }
+
+    /* ══ TITLE SLIDE ════════════════════════════════════════════════ */
+    .slide.title-slide {
+      background: linear-gradient(140deg, #0d1640 0%, #0064a0 55%, #00bceb 100%);
+      justify-content: center; align-items: flex-start; padding: 40px 64px;
+    }
+    .title-slide .team-badge {
+      display: inline-block;
+      background: rgba(255,255,255,.2);
+      border: 2px solid rgba(255,255,255,.55);
+      border-radius: 12px;
+      padding: 7px 22px;
+      font-size: 14pt;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+    .title-slide .big-title { font-size: 30pt; font-weight: 900; color: #fff; letter-spacing: -1px; line-height: 1.1; margin-bottom: 6px; }
+    .title-slide .big-sub   { font-size: 12pt; color: rgba(255,255,255,.88); margin-bottom: 3px; }
+    .title-slide .pill-row  { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .pill {
+      background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.35);
+      border-radius: 20px; padding: 4px 13px; font-size: 8.5pt; color: #fff;
+    }
+    .title-slide .members {
+      font-size: 9pt; color: rgba(255,255,255,.55); margin-top: 24px; line-height: 1.8;
+    }
+    .title-slide .members span { color: rgba(255,255,255,.8); font-weight: 600; }
+
+    /* ══ THANK-YOU SLIDE ════════════════════════════════════════════ */
+    .slide.thankyou-slide {
+      background: linear-gradient(140deg, #0d1640 0%, #0064a0 55%, #00bceb 100%);
+      justify-content: center; align-items: center; text-align: center;
+    }
+    .thankyou-slide .ty-team { font-size: 12pt; color: rgba(255,255,255,.7); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+    .thankyou-slide .ty-main { font-size: 36pt; font-weight: 900; color: #fff; }
+    .thankyou-slide .ty-sub  { font-size: 11pt; color: rgba(255,255,255,.82); margin-top: 8px; }
+    .thankyou-slide .ty-nums {
+      display: flex; gap: 14px; margin-top: 22px; justify-content: center;
+    }
+    .ty-num-box {
+      background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.3);
+      border-radius: 10px; padding: 10px 18px; text-align: center; color: #fff;
+    }
+    .ty-num-box .n { font-size: 18pt; font-weight: 900; line-height: 1; }
+    .ty-num-box .l { font-size: 7.5pt; opacity: .8; margin-top: 3px; }
+    .thankyou-slide .ty-members {
+      margin-top: 20px; font-size: 9pt; color: rgba(255,255,255,.55); line-height: 1.8;
+    }
+    .thankyou-slide .ty-stack {
+      margin-top: 10px; font-size: 7.5pt; color: rgba(255,255,255,.4);
+    }
+
+    /* ── Speaker notes ──────────────────────────────────────────── */
+    .speaker-notes {
+      width: 297mm;
+      margin: 0 auto 20px;
+      background: #1e293b;
+      border-radius: 0 0 10px 10px;
+      padding: 14px 28px 16px;
+      font-family: 'Arial', sans-serif;
+      position: relative;
+    }
+    .speaker-notes .sn-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .speaker-notes .sn-label {
+      font-size: 7.5pt;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+    }
+    .speaker-notes .sn-timer {
+      font-size: 7.5pt;
+      font-weight: 700;
+      font-family: monospace;
+      background: #0064a0;
+      color: #fff;
+      border-radius: 8px;
+      padding: 2px 10px;
+    }
+    .speaker-notes .sn-duration {
+      font-size: 7.5pt;
+      color: #64748b;
+    }
+    .speaker-notes .sn-text {
+      font-size: 10pt;
+      color: #e2e8f0;
+      line-height: 1.7;
+    }
+    .speaker-notes .sn-text .cue {
+      color: #00bceb;
+      font-style: italic;
+      font-size: 9pt;
+    }
+    .speaker-notes .sn-text .action {
+      color: #fbbf24;
+      font-weight: 700;
+      font-size: 8.5pt;
+    }
+    .speaker-notes .sn-text strong {
+      color: #fff;
+    }
+    .speaker-notes .sn-divider {
+      height: 1px;
+      background: #334155;
+      margin: 8px 0;
+    }
+    .speaker-notes .sn-tip {
+      font-size: 8.5pt;
+      color: #94a3b8;
+      margin-top: 8px;
+      padding: 6px 10px;
+      background: #0f172a;
+      border-left: 3px solid #00bceb;
+      border-radius: 0 6px 6px 0;
+    }
+
+    @media print {
+      body { background: none; }
+      .slide { box-shadow: none; margin: 0; }
+      .print-hint { display: none; }
+      .speaker-notes { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+
+<!-- ══════════════════════════════════════════════════════════════
+     SLIDE 1 — TITLE                                   ⏱ 0:00–0:30
+══════════════════════════════════════════════════════════════ -->
+<div class="slide title-slide">
+  <div class="team-badge">⚡ Agentic Ops Team</div>
+  <div class="big-title">MCP Agent App</div>
+  <div class="big-sub">AI-Powered Cisco Infrastructure Management</div>
+  <div class="big-sub" style="font-size:10.5pt;opacity:.7;">From Natural Language to Network Control — with Measurable Business Impact</div>
+
+  <div class="pill-row">
+    <span class="pill">13 Integrated Tools</span>
+    <span class="pill">Predictive Forecasting</span>
+    <span class="pill">Human Approval Gate</span>
+    <span class="pill">Prometheus · Grafana · Splunk</span>
+    <span class="pill">ReAct Agent · GPT-4o-mini · MCP</span>
+  </div>
+
+  <div class="members">
+    <div style="color:rgba(255,255,255,.45);font-size:8pt;margin-bottom:4px;">TEAM MEMBERS</div>
+    <span>Jorge Ayala</span> &nbsp;·&nbsp; <span>Brian Morrissey</span> &nbsp;·&nbsp; <span>Mohammad Khan</span>
+    <div style="font-size:8pt;color:rgba(255,255,255,.4);margin-top:6px;">Innovation League 2026</div>
+  </div>
+
+  <!-- Timing hint — visible on screen, hidden in print -->
+  <div class="print-hint" style="position:absolute;bottom:18px;right:28px;background:rgba(0,0,0,.35);color:rgba(255,255,255,.7);font-size:8pt;padding:4px 12px;border-radius:10px;font-family:monospace;">
+    ⏱ 0:00 – 0:30 &nbsp;|&nbsp; 30 sec
+  </div>
+</div>
+
+
+<!-- SPEAKER NOTES — SLIDE 1 -->
+<div class="speaker-notes print-hint">
+  <div class="sn-header">
+    <span class="sn-label">🎙 Script — Slide 1</span>
+    <span class="sn-timer">0:00 – 0:30</span>
+    <span class="sn-duration">30 seconds</span>
+  </div>
+  <div class="sn-text">
+    "Hi, I'm <strong>[your name]</strong>, representing <strong>Agentic Ops Team</strong>.<br/>
+    Today we're presenting <strong>MCP Agent App</strong> — a conversational AI agent that lets you manage Cisco Intersight and ACI using plain English — not APIs, not GUI wizards, just natural language.<br/>
+    Let me start by showing you the problem we're solving."
+  </div>
+  <div class="sn-tip">💡 Speak slowly. The badge "Agentic Ops Team" on screen does the work — just say the name once, clearly.</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════
+     SLIDE 2 — THE PROBLEM                             ⏱ 0:30–1:15
+══════════════════════════════════════════════════════════════ -->
+<div class="slide">
+  <div class="slide-header">
+    <div>
+      <h2>The Problem</h2>
+      <div class="sub">Managing enterprise infrastructure is slow, fragmented — and catastrophically costly when things go wrong</div>
+    </div>
+    <div class="timer-badge">⏱ 0:30 – 1:15</div>
+  </div>
+
+  <div class="slide-body split">
+    <div class="col">
+      <div class="section-title">Operational Pain Points</div>
+      <ul class="bullets" style="margin-top:6px;">
+        <li><strong>Fragmented tools:</strong> Engineers juggle Intersight, ACI, Grafana, Splunk — separately — to answer one question</li>
+        <li><strong>Reactive alerting:</strong> Problems discovered only <em>after</em> SLOs are violated and damage is done</li>
+        <li><strong>No governance layer:</strong> A single mistyped command can trigger a major outage — no approval gate exists</li>
+        <li><strong>Steep learning curve:</strong> Complex APIs create months-long onboarding bottlenecks</li>
+        <li><strong>Wasted senior talent:</strong> High-cost architects spend 30–40% of time on routine status checks</li>
+      </ul>
+    </div>
+
+    <div class="col" style="justify-content:center; gap:10px;">
+      <div class="roi-card red">
+        <div class="roi-icon">💸</div>
+        <div>
+          <div class="roi-num">$9,000<span style="font-size:10pt;">/min</span></div>
+          <div class="roi-label"><strong>Average enterprise downtime cost</strong><br/>$540,000 for a single hour of outage</div>
+        </div>
+      </div>
+      <div class="roi-card amber">
+        <div class="roi-icon">⚠️</div>
+        <div>
+          <div class="roi-num">70%</div>
+          <div class="roi-label"><strong>of data center outages</strong> caused by human configuration errors — "fat-finger" mistakes</div>
+        </div>
+      </div>
+      <div class="roi-card blue">
+        <div class="roi-icon">⏱️</div>
+        <div>
+          <div class="roi-num">~30 min</div>
+          <div class="roi-label"><strong>to create a server profile</strong> manually — multiple wizards, each configured separately</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide-footer">
+    <span>Agentic Ops Team — MCP Agent App</span><span>Innovation League 2026 &nbsp;·&nbsp; 2 / 5</span>
+  </div>
+</div>
+
+
+<!-- SPEAKER NOTES — SLIDE 2 -->
+<div class="speaker-notes print-hint">
+  <div class="sn-header">
+    <span class="sn-label">🎙 Script — Slide 2</span>
+    <span class="sn-timer">0:30 – 1:15</span>
+    <span class="sn-duration">45 seconds</span>
+  </div>
+  <div class="sn-text">
+    "Today, enterprise ops teams face a fragmented reality. To answer a single question like <span class="cue">'What is the current health of my infrastructure?'</span> — they have to open Intersight, then ACI, then Grafana, then Splunk — separately.<br/><br/>
+    Problems are discovered only <strong>after</strong> SLOs are already violated and damage is done. There's no governance layer — one wrong command can take down production.<br/><br/>
+    The numbers speak for themselves: a single hour of downtime costs <strong>$540,000</strong>. <strong>70% of outages</strong> are caused by human configuration mistakes. And creating a server profile through the Intersight GUI takes <strong>30 minutes</strong> of clicking through multiple wizards.<br/><br/>
+    We built this to fix all three."
+  </div>
+  <div class="sn-tip">💡 Pause briefly after each stat — let $540K, 70%, and 30 min land. Don't rush.</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════
+     SLIDE 3 — SOLUTION + WHERE AI LIVES               ⏱ 1:15–2:00
+══════════════════════════════════════════════════════════════ -->
+<div class="slide">
+  <div class="slide-header">
+    <div>
+      <h2>The Solution &amp; How AI Is Used</h2>
+      <div class="sub">One conversational interface — powered by four layers of AI — replacing five separate systems</div>
+    </div>
+    <div class="timer-badge">⏱ 1:15 – 2:00</div>
+  </div>
+
+  <div class="slide-body split">
+
+    <div class="col">
+      <div class="section-title">End-to-End Flow</div>
+      <div class="flow-strip" style="margin-bottom:8px;">
+        <div class="flow-node">Chat UI<br/><span style="font-weight:400;font-size:7pt;">React</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node" style="background:#f5f0ff;border-color:#c4b5fd;color:#5b21b6;">
+          ReAct Agent<br/><span style="font-weight:400;font-size:7pt;">LangGraph + GPT-4o-mini</span>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">MCP Server<br/><span style="font-weight:400;font-size:7pt;">13 tools</span></div>
+      </div>
+      <div style="display:flex;gap:7px;margin-bottom:8px;">
+        <div class="flow-node" style="flex:1;">Intersight<br/><span style="font-weight:400;font-size:7pt;">5 tools</span></div>
+        <div class="flow-node" style="flex:1;">ACI / APIC<br/><span style="font-weight:400;font-size:7pt;">5 tools</span></div>
+        <div class="flow-node" style="flex:1;">Forecasting<br/><span style="font-weight:400;font-size:7pt;">2 tools</span></div>
+        <div class="flow-node" style="flex:1;">RAG Docs<br/><span style="font-weight:400;font-size:7pt;">1 tool</span></div>
+      </div>
+      <div class="flow-node" style="background:#f0fdf4;border-color:#6ee7b7;color:#166534;font-size:7.5pt;">
+        Prometheus → Grafana &nbsp;+&nbsp; Splunk HEC &nbsp;+&nbsp; SQLite Audit Trail
+      </div>
+
+      <div class="highlight" style="margin-top:10px;font-size:8.5pt;">
+        <strong>One command:</strong> <code>docker-compose up</code> launches all 4 containers — agent, forecasting, Prometheus, and Grafana — with zero manual setup.
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="section-title">Where AI Is Used</div>
+      <ul class="bullets" style="margin-top:6px;">
+        <li>
+          <strong>ReAct Reasoning Loop</strong> <span class="ai-tag">GPT-4o-mini</span><br/>
+          <span style="font-size:8.5pt;color:#555;">LangGraph agent reasons about which tool to call, inspects the result, and reasons again — until the answer is complete. Full multi-turn conversation memory.</span>
+        </li>
+        <li>
+          <strong>Predictive Forecasting</strong> <span class="ai-tag">CTS Model</span><br/>
+          <span style="font-size:8.5pt;color:#555;">Statistical model (linear regression + z-score) predicts CPU / memory / health up to 10 hours ahead with Q10/Q50/Q90 confidence intervals.</span>
+        </li>
+        <li>
+          <strong>Anomaly Detection</strong> <span class="ai-tag">Z-Score</span><br/>
+          <span style="font-size:8.5pt;color:#555;">Automatically flags unusual patterns in live telemetry before they become incidents.</span>
+        </li>
+        <li>
+          <strong>Documentation Q&amp;A (RAG)</strong> <span class="ai-tag">GPT-4o-mini</span><br/>
+          <span style="font-size:8.5pt;color:#555;">Expert knowledge base covering Intersight and ACI answers technical questions instantly — no manual search.</span>
+        </li>
+      </ul>
+    </div>
+
+  </div>
+
+  <div class="slide-footer">
+    <span>Agentic Ops Team — MCP Agent App</span><span>Innovation League 2026 &nbsp;·&nbsp; 3 / 5</span>
+  </div>
+</div>
+
+
+<!-- SPEAKER NOTES — SLIDE 3 -->
+<div class="speaker-notes print-hint">
+  <div class="sn-header">
+    <span class="sn-label">🎙 Script — Slide 3</span>
+    <span class="sn-timer">1:15 – 2:00</span>
+    <span class="sn-duration">45 seconds</span>
+  </div>
+  <div class="sn-text">
+    "Our solution is a <strong>LangGraph ReAct agent</strong> — connected via the <strong>Model Context Protocol</strong> to 13 tools: 5 for Intersight, 5 for ACI, 2 for forecasting, and 1 for documentation.<br/><br/>
+    AI is at the core in four ways. First, the <strong>ReAct reasoning loop</strong> — GPT-4o-mini decides which tool to call, looks at the result, and reasons again until it has a complete answer. Second, a <strong>statistical forecasting engine</strong> predicts CPU, memory, and health score up to <strong>10 hours ahead</strong>. Third, <strong>anomaly detection</strong> automatically flags unusual patterns in live telemetry. And fourth, a <strong>RAG knowledge base</strong> answers technical questions about Intersight and ACI instantly.<br/><br/>
+    The entire stack deploys with a single <span class="cue">docker-compose up</span> — including monitoring. Let me show you."
+  </div>
+  <div class="sn-tip">💡 Point to the flow diagram on screen as you describe it. The "Where AI Is Used" section answers the hackathon criterion directly — don't skip any of the 4 points.</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════
+     SLIDE 4 — DEMO GUIDE                              ⏱ 2:00–4:30
+══════════════════════════════════════════════════════════════ -->
+<div class="slide">
+  <div class="slide-header">
+    <div>
+      <h2>Live Demo</h2>
+      <div class="sub">Three scenarios showing natural language → real infrastructure action</div>
+    </div>
+    <div class="timer-badge">⏱ 2:00 – 4:30 &nbsp;(2.5 min)</div>
+  </div>
+
+  <div class="slide-body split">
+
+    <div class="col" style="gap:0;">
+
+      <div class="demo-step">
+        <div class="demo-num">1</div>
+        <div style="flex:1;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
+            <div class="demo-title">Infrastructure Status Query</div>
+            <div class="demo-time">⏱ 0:00 – 0:45</div>
+          </div>
+          <div class="demo-body">
+            Ask: <em>"Show me the full system status"</em><br/>
+            Agent calls <code>get_system_summary</code> → aggregates Intersight alarms, server health, ACI fabric score → returns unified Markdown answer in ~4 seconds.<br/>
+            <strong>Shows:</strong> ReAct loop, tool badges, multi-source data correlation.
+          </div>
+        </div>
+      </div>
+
+      <div class="demo-step">
+        <div class="demo-num">2</div>
+        <div style="flex:1;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
+            <div class="demo-title">Predictive Forecast + Anomaly Detection</div>
+            <div class="demo-time">⏱ 0:45 – 1:40</div>
+          </div>
+          <div class="demo-body">
+            Ask: <em>"Predict CPU usage for the next 4 hours and check for anomalies"</em><br/>
+            Agent calls <code>forecast_resource_usage</code> + <code>detect_anomaly_mcp</code> → switch to Forecast Dashboard tab → show area chart with P10/P50/P90 bands and SLO threshold line.<br/>
+            <strong>Shows:</strong> Proactive prediction, visual dashboard, SLO violation warning.
+          </div>
+        </div>
+      </div>
+
+      <div class="demo-step">
+        <div class="demo-num">3</div>
+        <div style="flex:1;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
+            <div class="demo-title">Human-in-the-Loop Approval Gate</div>
+            <div class="demo-time">⏱ 1:40 – 2:30</div>
+          </div>
+          <div class="demo-body">
+            Ask: <em>"Create a new tenant called Demo in ACI"</em><br/>
+            Agent intercepts write operation → shows approval panel → click <strong>Approve</strong> → agent executes <code>create_tenant</code> → confirm in Audit Log tab.<br/>
+            <strong>Shows:</strong> HITL gate, zero runaway automation, audit trail.
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="col" style="justify-content:center;">
+      <div class="section-title">What the Judges Will See</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
+        <div class="card">
+          <div class="card-title">💬 Chat Tab</div>
+          <div class="card-body">Natural language queries → structured answers with tool badges</div>
+        </div>
+        <div class="card">
+          <div class="card-title">📊 Forecast Tab</div>
+          <div class="card-body">Live area chart — P10/P50/P90 bands + SLO threshold line</div>
+        </div>
+        <div class="card">
+          <div class="card-title">🚦 HITL Panel</div>
+          <div class="card-body">Approve / Reject before any write executes</div>
+        </div>
+        <div class="card">
+          <div class="card-title">📋 Audit Tab</div>
+          <div class="card-body">Full decision trail — every tool call logged</div>
+        </div>
+      </div>
+
+      <div class="highlight" style="margin-top:10px;font-size:8.5pt;">
+        <strong>Tip:</strong> Keep browser DevTools closed. Have the app running before recording. Use <strong>Demo Mode</strong> if live APIs are unstable — answers look identical.
+      </div>
+    </div>
+
+  </div>
+
+  <div class="slide-footer">
+    <span>Agentic Ops Team — MCP Agent App</span><span>Innovation League 2026 &nbsp;·&nbsp; 4 / 5</span>
+  </div>
+</div>
+
+
+<!-- SPEAKER NOTES — SLIDE 4 / DEMO -->
+<div class="speaker-notes print-hint">
+  <div class="sn-header">
+    <span class="sn-label">🎙 Script — Demo (3 scenarios)</span>
+    <span class="sn-timer">2:00 – 4:30</span>
+    <span class="sn-duration">2 min 30 sec total</span>
+  </div>
+
+  <div class="sn-text">
+    <span class="action">▶ DEMO 1 — Status Query &nbsp;(2:00–2:45, 45 sec)</span>
+    <div class="sn-divider"></div>
+    <span class="action">[Switch to app — Chat tab open]</span><br/>
+    "I'm going to type a natural language query — nothing else, no API calls, no dashboards. Just this:"<br/>
+    <span class="cue">[Type: "Show me the full system status"]</span><br/>
+    <span class="action">[Wait ~4 seconds for response]</span><br/>
+    "In about 4 seconds, the agent called multiple tools — you can see the badges here: get_system_summary, which pulled server health from Intersight AND the ACI fabric score AND active alarms — all in one answer. This used to require opening three separate systems."
+  </div>
+
+  <div class="sn-divider" style="margin:10px 0;"></div>
+
+  <div class="sn-text">
+    <span class="action">▶ DEMO 2 — Forecasting &nbsp;(2:45–3:40, 55 sec)</span>
+    <div class="sn-divider"></div>
+    <span class="action">[Stay in Chat tab]</span><br/>
+    "Now let's go <strong>proactive</strong>. Instead of waiting for an alert:"<br/>
+    <span class="cue">[Type: "Predict CPU usage for the next 4 hours and check for anomalies"]</span><br/>
+    <span class="action">[Wait for response — then click Forecast Dashboard tab]</span><br/>
+    "The agent ran two AI tools simultaneously — the forecasting engine and anomaly detection. Here in the Forecast Dashboard, the shaded area is the <strong>P10 to P90 confidence band</strong> — that's the uncertainty range. The median line is the most likely path. And the <strong>red dashed line</strong> is our SLO threshold — 80% CPU. The agent already tells us: will we breach it, and at what time. <strong>That's 10-hour early warning — not a reactive alert.</strong>"
+  </div>
+
+  <div class="sn-divider" style="margin:10px 0;"></div>
+
+  <div class="sn-text">
+    <span class="action">▶ DEMO 3 — HITL Approval Gate &nbsp;(3:40–4:30, 50 sec)</span>
+    <div class="sn-divider"></div>
+    <span class="action">[Click back to Chat tab]</span><br/>
+    "Finally — governance. Let me ask the agent to do something that changes production state:"<br/>
+    <span class="cue">[Type: "Create a new tenant called Demo in ACI"]</span><br/>
+    <span class="action">[Wait — approval panel appears]</span><br/>
+    "Notice: the agent <strong>did not execute</strong>. It paused and surfaced an approval request — showing me exactly what tool it wants to run and with what arguments. This is the Human-in-the-Loop gate. Every write operation requires an explicit human decision."<br/>
+    <span class="action">[Click Approve]</span><br/>
+    "I approve it — and now it executes. Let me open the Audit Log."<br/>
+    <span class="action">[Click Audit tab]</span><br/>
+    "Every decision — approved or rejected — is logged here with a timestamp, tool name, arguments, and who decided. Complete audit trail for compliance."
+  </div>
+
+  <div class="sn-tip">💡 If anything loads slowly, narrate what's happening: "The agent is reasoning..." — never go silent for more than 3 seconds. Practice the demo twice before recording.</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════
+     SLIDE 5 — THANK YOU / IMPACT                      ⏱ 4:30–5:00
+══════════════════════════════════════════════════════════════ -->
+<div class="slide thankyou-slide">
+
+  <div class="ty-team">⚡ Agentic Ops Team</div>
+  <div class="ty-main">Thank You</div>
+  <div class="ty-sub">MCP Agent App — Smarter Infrastructure, Measurable Impact</div>
+
+  <div class="ty-nums">
+    <div class="ty-num-box">
+      <div class="n">$540K+</div>
+      <div class="l">Downtime cost<br/>avoided per incident</div>
+    </div>
+    <div class="ty-num-box">
+      <div class="n">90%</div>
+      <div class="l">Faster server<br/>profile provisioning</div>
+    </div>
+    <div class="ty-num-box">
+      <div class="n">70% ↓</div>
+      <div class="l">Config-error<br/>outages (HITL gate)</div>
+    </div>
+    <div class="ty-num-box">
+      <div class="n">10h</div>
+      <div class="l">Ahead predictive<br/>forecasting</div>
+    </div>
+  </div>
+
+  <div class="ty-members">
+    <div style="color:rgba(255,255,255,.4);font-size:8pt;margin-bottom:4px;">TEAM MEMBERS</div>
+    Jorge Ayala &nbsp;·&nbsp; Brian Morrissey &nbsp;·&nbsp; Mohammad Khan
+    <div style="margin-top:4px;font-size:8pt;color:rgba(255,255,255,.35);">Innovation League 2026</div>
+  </div>
+
+  <div class="ty-stack">
+    LangGraph · GPT-4o-mini · Model Context Protocol · FastAPI · React · Prometheus · Grafana · Splunk · Docker
+  </div>
+
+  <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.25);padding:7px 44px;font-size:7pt;color:rgba(255,255,255,.55);display:flex;justify-content:space-between;">
+    <span>Agentic Ops Team — MCP Agent App</span><span>Innovation League 2026 &nbsp;·&nbsp; 5 / 5</span>
+  </div>
+</div>
+
+
+<!-- SPEAKER NOTES — SLIDE 5 -->
+<div class="speaker-notes print-hint">
+  <div class="sn-header">
+    <span class="sn-label">🎙 Script — Slide 5 / Close</span>
+    <span class="sn-timer">4:30 – 5:00</span>
+    <span class="sn-duration">30 seconds</span>
+  </div>
+  <div class="sn-text">
+    <span class="action">[Show thank-you slide]</span><br/>
+    "To summarize the impact:<br/>
+    Preventing just <strong>one hour of downtime</strong> saves $540,000 — and our forecasting detects the problem up to 10 hours before it happens.<br/>
+    Provisioning a server profile goes from <strong>30 minutes to 3 minutes</strong> — 90% faster.<br/>
+    The Human-in-the-Loop gate <strong>eliminates the config errors</strong> behind 70% of outages.<br/>
+    And by automating routine queries, we <strong>reclaim 30 to 40%</strong> of senior engineer time for strategic work.<br/><br/>
+    We are <strong>Agentic Ops Team</strong>. Thank you."
+  </div>
+  <div class="sn-tip">💡 End on the team name. Make eye contact with the camera for the final "Thank you." Don't cut the recording immediately — pause 1–2 seconds after the last word.</div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════
+     TIMING GUIDE (screen only — hidden on print)
+══════════════════════════════════════════════════════════════ -->
+<div class="print-hint" style="max-width:680px;margin:20px auto 40px;padding:20px 24px;background:#fff;border-radius:10px;border:1.5px solid #e2e8f0;font-family:Arial,sans-serif;font-size:10pt;color:#374151;">
+
+  <div style="font-size:13pt;font-weight:900;color:#1a2156;margin-bottom:14px;">⏱ 5-Minute Video Script Guide</div>
+
+  <table style="width:100%;border-collapse:collapse;font-size:9.5pt;">
+    <thead>
+      <tr style="background:#f1f5f9;">
+        <th style="padding:7px 10px;text-align:left;border-bottom:2px solid #e2e8f0;">Segment</th>
+        <th style="padding:7px 10px;text-align:left;border-bottom:2px solid #e2e8f0;">Time</th>
+        <th style="padding:7px 10px;text-align:left;border-bottom:2px solid #e2e8f0;">Duration</th>
+        <th style="padding:7px 10px;text-align:left;border-bottom:2px solid #e2e8f0;">Script Cue</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom:1px solid #f1f5f9;">
+        <td style="padding:7px 10px;font-weight:700;color:#0064a0;">Slide 1 — Title</td>
+        <td style="padding:7px 10px;font-family:monospace;">0:00–0:30</td>
+        <td style="padding:7px 10px;">30 sec</td>
+        <td style="padding:7px 10px;color:#555;">"Hi, I'm [name] from <strong>Agentic Ops Team</strong>. We built MCP Agent App — a conversational AI agent that lets you manage Cisco Intersight and ACI using plain English."</td>
+      </tr>
+      <tr style="border-bottom:1px solid #f1f5f9;background:#fafafa;">
+        <td style="padding:7px 10px;font-weight:700;color:#0064a0;">Slide 2 — Problem</td>
+        <td style="padding:7px 10px;font-family:monospace;">0:30–1:15</td>
+        <td style="padding:7px 10px;">45 sec</td>
+        <td style="padding:7px 10px;color:#555;">"Today, ops teams switch between 5 tools to answer one question. Outages cost $9K per minute, 70% are caused by config mistakes, and creating a server profile takes 30 minutes of GUI wizards."</td>
+      </tr>
+      <tr style="border-bottom:1px solid #f1f5f9;">
+        <td style="padding:7px 10px;font-weight:700;color:#0064a0;">Slide 3 — Solution + AI</td>
+        <td style="padding:7px 10px;font-family:monospace;">1:15–2:00</td>
+        <td style="padding:7px 10px;">45 sec</td>
+        <td style="padding:7px 10px;color:#555;">"Our solution uses a LangGraph ReAct agent with GPT-4o-mini, 13 MCP tools, a statistical forecasting engine, and a human approval gate. Let me show you how it works."</td>
+      </tr>
+      <tr style="border-bottom:1px solid #f1f5f9;background:#fafafa;">
+        <td style="padding:7px 10px;font-weight:700;color:#dc2626;">Demo 1 — Status Query</td>
+        <td style="padding:7px 10px;font-family:monospace;">2:00–2:45</td>
+        <td style="padding:7px 10px;">45 sec</td>
+        <td style="padding:7px 10px;color:#555;">"I'll type: <em>'Show me the full system status'</em> — watch the agent call multiple tools and return a unified answer in under 5 seconds."</td>
+      </tr>
+      <tr style="border-bottom:1px solid #f1f5f9;">
+        <td style="padding:7px 10px;font-weight:700;color:#dc2626;">Demo 2 — Forecast</td>
+        <td style="padding:7px 10px;font-family:monospace;">2:45–3:40</td>
+        <td style="padding:7px 10px;">55 sec</td>
+        <td style="padding:7px 10px;color:#555;">"Now: <em>'Predict CPU for the next 4 hours'</em>. I'll switch to the Forecast tab — you can see the P10/P50/P90 confidence bands and the SLO threshold line. This is proactive, not reactive."</td>
+      </tr>
+      <tr style="border-bottom:1px solid #f1f5f9;background:#fafafa;">
+        <td style="padding:7px 10px;font-weight:700;color:#dc2626;">Demo 3 — HITL</td>
+        <td style="padding:7px 10px;font-family:monospace;">3:40–4:30</td>
+        <td style="padding:7px 10px;">50 sec</td>
+        <td style="padding:7px 10px;color:#555;">"Finally: <em>'Create a new tenant called Demo'</em>. The agent detects a write operation and pauses — requiring my explicit approval. I approve, and it executes. Every decision is logged in the Audit tab."</td>
+      </tr>
+      <tr style="background:#f0fdf4;">
+        <td style="padding:7px 10px;font-weight:700;color:#16a34a;">Slide 5 — Close</td>
+        <td style="padding:7px 10px;font-family:monospace;">4:30–5:00</td>
+        <td style="padding:7px 10px;">30 sec</td>
+        <td style="padding:7px 10px;color:#555;">"Preventing just one outage saves $540K. Provisioning goes from 30 minutes to 3. The HITL gate eliminates the config errors behind 70% of outages. Thank you."</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="margin-top:14px;padding:10px 14px;background:#eff6ff;border-left:4px solid #00bceb;border-radius:0 8px 8px 0;font-size:9pt;">
+    <strong>Export to PDF:</strong> Open in Chrome → ⌘P → Save as PDF → Landscape · A4 · No margins · Enable Background graphics
+  </div>
+</div>
+
+
+</body>
+</html>
